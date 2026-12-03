@@ -1,0 +1,68 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --es-burgundy: #641e35;
+  --es-gold: #c9a66b;
+  --es-ivory: #f7f1e8;
+  --es-forest: #28483b;
+  --es-charcoal: #24201f;
+  --es-dusty-rose: #c98f98;
+  --es-surface: #fffdf9;
+  --es-border: #e4d8c8;
+}
+
+@layer base {
+  body {
+    background-color: var(--es-ivory);
+    color: var(--es-charcoal);
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #f0e8dc;
+}
+::-webkit-scrollbar-thumb {
+  background: #c9b79c;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #641e35;
+}
+
+.luxury-card {
+  background-color: #fffdf9;
+  border: 1px solid #e6dac8;
+  box-shadow: 0 2px 12px -2px rgba(36, 32, 31, 0.05);
+}
+
+.luxury-input {
+  @apply w-full rounded-lg border border-[#dccdb8] bg-[#fffdf9] px-3.5 py-2 text-sm text-charcoal placeholder:text-charcoal-400 focus:border-burgundy focus:outline-none focus:ring-2 focus:ring-burgundy/15 transition-colors;
+}
+
+.btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-burgundy px-4 py-2 text-sm font-medium text-ivory-50 hover:bg-burgundy-700 active:bg-burgundy-800 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm;
+}
+
+.btn-secondary {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg border border-gold bg-ivory-50 px-4 py-2 text-sm font-medium text-charcoal hover:bg-gold-50 active:bg-gold-100 disabled:opacity-50 disabled:cursor-not-allowed transition-all;
+}
+
+.btn-forest {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-forest px-4 py-2 text-sm font-medium text-ivory-50 hover:bg-forest-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all;
+}
+
+.btn-ghost {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium text-charcoal-600 hover:bg-ivory-200/70 hover:text-burgundy transition-colors;
+}

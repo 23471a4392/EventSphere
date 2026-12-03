@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#13241D"/>
+      <stop offset="55%" stop-color="#28483B"/>
+      <stop offset="100%" stop-color="#1E1818"/>
+    </linearGradient>
+    <linearGradient id="goldLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#C9A66B" stop-opacity="0.1"/>
+      <stop offset="50%" stop-color="#C9A66B" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#C9A66B" stop-opacity="0.1"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="38%" r="48%">
+      <stop offset="0%" stop-color="#C9A66B" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#C9A66B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#bgGrad)"/>
+  <rect width="1200" height="800" fill="url(#glow)"/>
+  <rect x="38" y="38" width="1124" height="724" fill="none" stroke="#C9A66B" stroke-opacity="0.45" stroke-width="1.5"/>
+  <rect x="52" y="52" width="1096" height="696" fill="none" stroke="#C9A66B" stroke-opacity="0.2" stroke-width="1"/>
+  <path d="M470 460 V280 A130 130 0 0 1 730 280 V460" fill="none" stroke="#C9A66B" stroke-width="2.5" stroke-opacity="0.75"/><circle cx="600" cy="270" r="78" fill="none" stroke="#F7F1E8" stroke-opacity="0.35" stroke-width="1.5"/><circle cx="600" cy="270" r="14" fill="#C9A66B" fill-opacity="0.8"/>
+  <rect x="260" y="520" width="680" height="1.5" fill="url(#goldLine)"/>
+  <text x="600" y="585" text-anchor="middle" fill="#FFFDF9" font-family="Georgia, 'Times New Roman', serif" font-size="44" font-weight="600" letter-spacing="1.5">Prism Corporate &amp; Gala Lens</text>
+  <text x="600" y="632" text-anchor="middle" fill="#C9A66B" font-family="Arial, Helvetica, sans-serif" font-size="20" letter-spacing="4">ARTISAN CRAFTSMANSHIP — SANGEET EVENING</text>
+  <text x="600" y="705" text-anchor="middle" fill="#F7F1E8" fill-opacity="0.55" font-family="Georgia, serif" font-size="14" letter-spacing="3">EVENTSPHERE EDITORIAL SHOWCASE</text>
+</svg>
