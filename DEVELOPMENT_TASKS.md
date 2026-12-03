@@ -1,0 +1,29 @@
+# EventSphere Development Tasks & Roadmap
+
+This document tracks modular development tasks and their dependencies. Completed items reflect implemented and verified modules; future enhancements remain open for contributors.
+
+## Phase 1–2: Foundation & Data Model
+- [x] **T-01**: Project scaffolding (`backend/`, `frontend/`, `.env.example`, `.gitignore`) — *No dependencies*
+- [x] **T-02**: SQLAlchemy 2.0 relational schema (20 tables with FKs, indexes, cascades) — *Depends on T-01*
+- [x] **T-03**: Idempotent seed engine & local editorial SVG showcase assets for all 15 categories — *Depends on T-02*
+
+## Phase 3: Authentication & Security
+- [x] **T-04**: Bcrypt password hashing, PyJWT authentication, and role-based dependencies (`customer`, `vendor`, `admin`) — *Depends on T-02*
+- [x] **T-05**: Customer & Vendor registration, login, profile updates, and password change endpoints — *Depends on T-04*
+
+## Phase 4–6: Core Marketplace, Booking & Quotation Engines
+- [x] **T-06**: Multi-filter Vendor Explore API (location, category, budget, rating, availability date, experience, verified, sorting, pagination) — *Depends on T-02*
+- [x] **T-07**: Vendor Studio workspace APIs (packages CRUD, services CRUD, Pillow-validated image upload, calendar availability & range blocker) — *Depends on T-04*
+- [x] **T-08**: Booking workflow & availability conflict guard (`Requested` → `Confirmed` → `Completed`, cancel rules, local demo payment simulation, CSV export) — *Depends on T-06, T-07*
+- [x] **T-09**: Quotation engine (customer custom quote request, vendor itemized quote builder with optional add-ons/discount/tax/expiry, customer accept/decline) — *Depends on T-08*
+
+## Phase 7–9: Interactions, Admin Panel & Luxury Frontend
+- [x] **T-10**: Favorites, verified reviews + vendor replies, customer-vendor messaging, notifications, and content reports — *Depends on T-08*
+- [x] **T-11**: Admin dashboard analytics, vendor approvals, customer suspension, category CRUD, moderation audit log, and persistent platform settings — *Depends on T-05, T-10*
+- [x] **T-12**: Luxury Warm Ivory & Deep Burgundy UI across Landing, Explore, Categories, Vendor Detail, Compare, Customer/Vendor/Admin portals — *Depends on T-05..T-11*
+
+## Phase 10: Verification & Future Collaborative Enhancements
+- [x] **T-13**: End-to-end Pytest suite (all 16 workflows) and Vitest + TypeScript build verification — *Depends on T-12*
+- [ ] **T-14**: Real-time WebSocket push updates for messaging & notifications *(Future enhancement — currently uses REST refresh on action/navigation)*
+- [ ] **T-15**: Multi-day event package calendar splitting & itemized invoice PDF export *(Future enhancement)*
+- [ ] **T-16**: Dedicated E2E Playwright browser test suite across mobile and desktop breakpoints *(Future enhancement)*
