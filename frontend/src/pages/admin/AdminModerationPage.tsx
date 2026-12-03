@@ -1,0 +1,146 @@
+import React, { useEffect, useState } from 'react';
+import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { api } from '../../api/client';
+import { StatusBadge } from '../../components/StatusBadge';
+import { useMarketplace } from '../../context/MarketplaceContext';
+
+export function AdminModerationPage() {
+  const { notify } = useMarketplace();
+  const [reports, setReports] = useState<any[]>([]);
+  const [reviews, setReviews] = useState<any[]>([]);
+  const [auditLog, setAuditLog] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const load = () => {
+    setLoading(true);
+    api
+      .get<any>('/admin/reports')
+      .then((res) => {
+        setReports(res.reports || []);
+        setReviews(res.reviews || []);
+        setAuditLog(res.audit_log || []);
+      })
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const resolveReport = async (id: number, status: 'resolved' | 'dismissed', hideReview = false) => {
+    await api.patch(`/admin/reports/${id}`, {
+      status,
+      admin_notes: `Marked ${status} by administrator`,
+      hide_target_review: hideReview,
+    });
+    notify(`Report marked ${status}.`, 'success');
+    load();
+  };
+
+  const toggleReviewVisibility = async (reviewId: number) => {
+    await api.patch(`/admin/reviews/${reviewId}/toggle-visibility`);
+    notify('Review visibility toggled.', 'success');
+    load();
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <div className="mb-6 border-b border-[#e4d7c3] pb-5">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-burgundy">
+          <ShieldCheck className="h-3.5 w-3.5" /> Trust & Safety
+        </span>
+        <h1 className="font-display mt-1 text-3xl font-bold text-charcoal">
+          Moderation, Reviews & Audit Log
+        </h1>
+      </div>
+
+      {loading ? (
+        <div className="h-56 animate-pulse rounded-2xl bg-ivory-200" />
+      ) : (
+        <div className="space-y-7">
+          {/* Reports */}
+          <section className="luxury-card rounded-2xl p-5">
+            <h2 className="font-display mb-3 text-2xl font-bold text-charcoal">
+              Submitted Reports ({reports.length})
+            </h2>
+            {reports.length === 0 ? (
+              <p className="text-xs text-charcoal-500">No reports filed.</p>
+            ) : (
+              <div className="space-y-3">
+                {reports.map((r) => (
+                  <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ivory-200 bg-ivory p-3.5 text-xs">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-burgundy capitalize">{r.target_type} #{r.target_id}</span>
+                        <StatusBadge status={r.status} />
+                      </div>
+                      <p className="mt-1 font-semibold text-charcoal">{r.reason}</p>
+                      {r.details && <p className="text-charcoal-600">{r.details}</p>}
+                      <p className="text-[11px] text-charcoal-400">Reported by {r.reporter_name}</p>
+                    </div>
+                    {r.status === 'open' && (
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" onClick={() => resolveReport(r.id, 'resolved', r.target_type === 'review')} className="btn-forest px-3 py-1 text-[11px]">
+                          Resolve
+                        </button>
+                        <button type="button" onClick={() => resolveReport(r.id, 'dismissed')} className="btn-secondary px-3 py-1 text-[11px]">
+                          Dismiss
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Reviews Moderation */}
+          <section className="luxury-card rounded-2xl p-5">
+            <h2 className="font-display mb-3 text-2xl font-bold text-charcoal">Platform Reviews</h2>
+            <div className="space-y-2.5">
+              {reviews.map((rev) => (
+                <div key={rev.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ivory-200 bg-ivory p-3 text-xs">
+                  <div>
+                    <p className="font-semibold text-charcoal">
+                      {rev.customer_name} → <span className="text-burgundy">{rev.vendor_name}</span> ({rev.rating}★)
+                      {rev.is_reported && <span className="ml-2 rounded bg-burgundy-100 px-1.5 py-0.5 text-[10px] text-burgundy">Reported</span>}
+                      {rev.is_hidden && <span className="ml-2 rounded bg-charcoal text-ivory-50 px-1.5 py-0.5 text-[10px]">Hidden</span>}
+                    </p>
+                    <p className="text-charcoal-600">{rev.comment}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => toggleReviewVisibility(rev.id)}
+                    className="btn-secondary px-2.5 py-1 text-[11px]"
+                  >
+                    {rev.is_hidden ? <><Eye className="h-3 w-3" /> Unhide</> : <><EyeOff className="h-3 w-3" /> Hide</>}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Audit Log */}
+          <section className="luxury-card rounded-2xl p-5">
+            <h2 className="font-display mb-3 text-2xl font-bold text-charcoal">Admin Action Audit Log</h2>
+            {auditLog.length === 0 ? (
+              <p className="text-xs text-charcoal-500">No administrative actions logged yet.</p>
+            ) : (
+              <div className="divide-y divide-ivory-200 text-xs">
+                {auditLog.map((a) => (
+                  <div key={a.id} className="flex flex-wrap justify-between gap-2 py-2">
+                    <span>
+                      <strong>{a.admin_name}</strong> performed <code className="rounded bg-ivory-200 px-1">{a.action}</code> on {a.target_type} #{a.target_id}
+                      {a.details ? ` — ${a.details}` : ''}
+                    </span>
+                    <span className="text-charcoal-400">{new Date(a.created_at).toLocaleString()}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
