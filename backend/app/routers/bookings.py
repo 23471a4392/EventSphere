@@ -1,0 +1,499 @@
+import csv
+from datetime import date, datetime, timezone
+from io import StringIO
+import uuid
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import Session, joinedload
+
+from app.core.database import get_db
+from app.core.security import get_current_user, require_role
+from app.models.models import (
+    Availability,
+    Booking,
+    BookingItem,
+    PlatformSetting,
+    Review,
+    ServicePackage,
+    User,
+    VendorProfile,
+)
+from app.schemas.schemas import (
+    BookingCancelRequest,
+    BookingCreate,
+    BookingItemOut,
+    BookingOut,
+    BookingPaymentSimRequest,
+    BookingStatusUpdate,
+)
+from app.services.notifications import notify_user
+
+router = APIRouter(prefix="/api/bookings", tags=["Bookings"])
+
+VALID_BOOKING_TRANSITIONS = {
+    "Requested": {"Under Review", "Quotation Sent", "Confirmed", "Rejected", "Cancelled"},
+    "Under Review": {"Quotation Sent", "Confirmed", "Rejected", "Cancelled"},
+    "Quotation Sent": {"Confirmed", "Rejected", "Cancelled"},
+    "Confirmed": {"In Progress", "Completed", "Cancelled"},
+    "In Progress": {"Completed", "Cancelled"},
+    "Completed": set(),
+    "Cancelled": set(),
+    "Rejected": set(),
+}
+
+
+def _booking_to_out(b: Booking, db: Session) -> BookingOut:
+    has_rev = db.query(Review).filter(Review.booking_id == b.id).first() is not None
+    return BookingOut(
+        id=b.id,
+        booking_code=b.booking_code,
+        customer_id=b.customer_id,
+        customer_name=b.customer.full_name if b.customer else "",
+        customer_email=b.customer.email if b.customer else "",
+        customer_phone=b.customer.phone if b.customer else None,
+        vendor_id=b.vendor_id,
+        vendor_name=b.vendor.business_name if b.vendor else "",
+        vendor_city=b.vendor.city if b.vendor else "",
+        vendor_cover_image=b.vendor.cover_image_url if b.vendor else None,
+        package_id=b.package_id,
+        package_name=b.package.name if b.package else None,
+        event_type=b.event_type,
+        event_date=b.event_date,
+        event_location=b.event_location,
+        guest_count=b.guest_count,
+        required_services=b.required_services or [],
+        additional_requirements=b.additional_requirements,
+        budget=b.budget,
+        quoted_amount=b.quoted_amount,
+        total_amount=b.total_amount,
+        status=b.status,
+        cancellation_reason=b.cancellation_reason,
+        rejection_reason=b.rejection_reason,
+        payment_simulation_status=b.payment_simulation_status,
+        status_history=b.status_history or [],
+        is_sample_data=b.is_sample_data,
+        has_review=has_rev,
+        items=[BookingItemOut.model_validate(it) for it in b.items],
+        created_at=b.created_at,
+        updated_at=b.updated_at,
+    )
+
+
+def check_vendor_date_available(db: Session, vendor_id: int, event_date: date, exclude_booking_id: Optional[int] = None) -> None:
+    blocked = (
+        db.query(Availability)
+        .filter(
+            Availability.vendor_id == vendor_id,
+            Availability.date == event_date,
+            Availability.status.in_(["blocked", "booked"]),
+        )
+        .first()
+    )
+    if blocked:
+        if exclude_booking_id and blocked.booking_id == exclude_booking_id:
+            return
+        raise HTTPException(
+            status_code=409,
+            detail=f"Vendor is unavailable on {event_date.isoformat()} ({blocked.note or blocked.status}). Please choose another date.",
+        )
+
+    q = db.query(Booking).filter(
+        Booking.vendor_id == vendor_id,
+        Booking.event_date == event_date,
+        Booking.status.in_(["Confirmed", "In Progress"]),
+    )
+    if exclude_booking_id:
+        q = q.filter(Booking.id != exclude_booking_id)
+    if q.first():
+        raise HTTPException(
+            status_code=409,
+            detail=f"Vendor already has a confirmed booking on {event_date.isoformat()}.",
+        )
+
+
+def lock_vendor_date(db: Session, vendor_id: int, event_date: date, booking: Booking) -> None:
+    avail = (
+        db.query(Availability)
+        .filter(Availability.vendor_id == vendor_id, Availability.date == event_date)
+        .first()
+    )
+    if avail:
+        avail.status = "booked"
+        avail.note = f"Confirmed booking {booking.booking_code}"
+        avail.booking_id = booking.id
+    else:
+        db.add(
+            Availability(
+                vendor_id=vendor_id,
+                date=event_date,
+                status="booked",
+                note=f"Confirmed booking {booking.booking_code}",
+                booking_id=booking.id,
+            )
+        )
+
+
+@router.post("", response_model=BookingOut, status_code=201)
+def create_booking(
+    payload: BookingCreate,
+    current_user: User = Depends(require_role("customer")),
+    db: Session = Depends(get_db),
+):
+    if payload.event_date < date.today():
+        raise HTTPException(status_code=400, detail="Event date cannot be in the past.")
+
+    vp = db.query(VendorProfile).filter(VendorProfile.id == payload.vendor_id).first()
+    if not vp or vp.approval_status != "approved":
+        raise HTTPException(status_code=404, detail="Approved vendor not found.")
+
+    check_vendor_date_available(db, vp.id, payload.event_date)
+
+    pkg = None
+    total_amount = payload.budget
+    if payload.package_id:
+        pkg = (
+            db.query(ServicePackage)
+            .filter(ServicePackage.id == payload.package_id, ServicePackage.vendor_id == vp.id)
+            .first()
+        )
+        if not pkg:
+            raise HTTPException(status_code=404, detail="Selected service package does not belong to this vendor.")
+        total_amount = pkg.price
+
+    code = f"ES-{datetime.now().year}-{uuid.uuid4().hex[:5].upper()}"
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    booking = Booking(
+        booking_code=code,
+        customer_id=current_user.id,
+        vendor_id=vp.id,
+        package_id=pkg.id if pkg else None,
+        event_type=payload.event_type.strip(),
+        event_date=payload.event_date,
+        event_location=payload.event_location.strip(),
+        guest_count=payload.guest_count,
+        required_services=payload.required_services,
+        additional_requirements=payload.additional_requirements,
+        budget=payload.budget,
+        total_amount=total_amount,
+        status="Requested",
+        status_history=[
+            {
+                "status": "Requested",
+                "actor_role": "customer",
+                "note": "Booking request submitted",
+                "timestamp": now_iso,
+            }
+        ],
+        is_sample_data=False,
+    )
+    db.add(booking)
+    db.flush()
+
+    db.add(
+        BookingItem(
+            booking_id=booking.id,
+            package_id=pkg.id if pkg else None,
+            title=pkg.name if pkg else f"{payload.event_type} Custom Inquiry",
+            quantity=1,
+            unit_price=total_amount,
+            total_price=total_amount,
+        )
+    )
+
+    notify_user(
+        db,
+        vp.user_id,
+        "New Booking Request",
+        f"{current_user.full_name} requested {booking.event_type} on {booking.event_date.isoformat()} ({booking.booking_code}).",
+        notif_type="booking",
+        link_url="/vendor/bookings",
+    )
+    notify_user(
+        db,
+        current_user.id,
+        "Booking Request Submitted",
+        f"Your request {booking.booking_code} has been sent to {vp.business_name}.",
+        notif_type="booking",
+        link_url="/bookings",
+    )
+
+    db.commit()
+    booking = (
+        db.query(Booking)
+        .options(joinedload(Booking.customer), joinedload(Booking.vendor), joinedload(Booking.package), joinedload(Booking.items))
+        .filter(Booking.id == booking.id)
+        .first()
+    )
+    return _booking_to_out(booking, db)
+
+
+@router.get("/my", response_model=List[BookingOut])
+def get_customer_bookings(
+    status: Optional[str] = None,
+    current_user: User = Depends(require_role("customer")),
+    db: Session = Depends(get_db),
+):
+    q = (
+        db.query(Booking)
+        .options(joinedload(Booking.customer), joinedload(Booking.vendor), joinedload(Booking.package), joinedload(Booking.items))
+        .filter(Booking.customer_id == current_user.id)
+    )
+    if status and status != "All":
+        q = q.filter(Booking.status == status)
+    rows = q.order_by(Booking.created_at.desc()).all()
+    return [_booking_to_out(b, db) for b in rows]
+
+
+@router.get("/vendor", response_model=List[BookingOut])
+def get_vendor_bookings(
+    status: Optional[str] = None,
+    current_user: User = Depends(require_role("vendor")),
+    db: Session = Depends(get_db),
+):
+    vp = db.query(VendorProfile).filter(VendorProfile.user_id == current_user.id).first()
+    if not vp:
+        raise HTTPException(status_code=404, detail="Vendor profile not found.")
+    q = (
+        db.query(Booking)
+        .options(joinedload(Booking.customer), joinedload(Booking.vendor), joinedload(Booking.package), joinedload(Booking.items))
+        .filter(Booking.vendor_id == vp.id)
+    )
+    if status and status != "All":
+        q = q.filter(Booking.status == status)
+    rows = q.order_by(Booking.created_at.desc()).all()
+    return [_booking_to_out(b, db) for b in rows]
+
+
+@router.get("/export/csv")
+def export_bookings_csv(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    q = db.query(Booking).options(joinedload(Booking.customer), joinedload(Booking.vendor))
+    if current_user.role == "customer":
+        q = q.filter(Booking.customer_id == current_user.id)
+    elif current_user.role == "vendor":
+        vp = db.query(VendorProfile).filter(VendorProfile.user_id == current_user.id).first()
+        if not vp:
+            raise HTTPException(status_code=404, detail="Vendor profile not found.")
+        q = q.filter(Booking.vendor_id == vp.id)
+
+    rows = q.order_by(Booking.created_at.desc()).all()
+    buf = StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["Booking Code", "Customer", "Vendor", "Event Type", "Event Date", "Location", "Guests", "Budget", "Total Amount", "Status", "Payment Simulation"])
+    for b in rows:
+        writer.writerow([
+            b.booking_code,
+            b.customer.full_name if b.customer else "",
+            b.vendor.business_name if b.vendor else "",
+            b.event_type,
+            b.event_date.isoformat(),
+            b.event_location,
+            b.guest_count,
+            b.budget,
+            b.total_amount,
+            b.status,
+            b.payment_simulation_status,
+        ])
+    buf.seek(0)
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=eventsphere_bookings.csv"},
+    )
+
+
+@router.get("/{booking_id}", response_model=BookingOut)
+def get_booking_detail(
+    booking_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    b = (
+        db.query(Booking)
+        .options(joinedload(Booking.customer), joinedload(Booking.vendor), joinedload(Booking.package), joinedload(Booking.items))
+        .filter(Booking.id == booking_id)
+        .first()
+    )
+    if not b:
+        raise HTTPException(status_code=404, detail="Booking not found.")
+    if current_user.role == "customer" and b.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied.")
+    if current_user.role == "vendor":
+        vp = db.query(VendorProfile).filter(VendorProfile.user_id == current_user.id).first()
+        if not vp or b.vendor_id != vp.id:
+            raise HTTPException(status_code=403, detail="Access denied.")
+    return _booking_to_out(b, db)
+
+
+@router.patch("/{booking_id}/status", response_model=BookingOut)
+def update_booking_status(
+    booking_id: int,
+    payload: BookingStatusUpdate,
+    current_user: User = Depends(require_role("vendor", "admin")),
+    db: Session = Depends(get_db),
+):
+    b = (
+        db.query(Booking)
+        .options(joinedload(Booking.customer), joinedload(Booking.vendor), joinedload(Booking.package), joinedload(Booking.items))
+        .filter(Booking.id == booking_id)
+        .first()
+    )
+    if not b:
+        raise HTTPException(status_code=404, detail="Booking not found.")
+
+    if current_user.role == "vendor":
+        vp = db.query(VendorProfile).filter(VendorProfile.user_id == current_user.id).first()
+        if not vp or b.vendor_id != vp.id:
+            raise HTTPException(status_code=403, detail="You can only manage your own bookings.")
+
+    target = payload.status
+    allowed = VALID_BOOKING_TRANSITIONS.get(b.status, set())
+    if target not in allowed:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot transition booking from '{b.status}' to '{target}'.",
+        )
+
+    if target == "Rejected" and not (payload.rejection_reason or payload.note):
+        raise HTTPException(status_code=400, detail="Please provide a rejection reason.")
+
+    if target == "Confirmed":
+        check_vendor_date_available(db, b.vendor_id, b.event_date, exclude_booking_id=b.id)
+        lock_vendor_date(db, b.vendor_id, b.event_date, b)
+
+    if target == "Rejected":
+        b.rejection_reason = payload.rejection_reason or payload.note
+
+    history = list(b.status_history or [])
+    history.append({
+        "status": target,
+        "actor_role": current_user.role,
+        "note": payload.note or payload.rejection_reason or f"Status updated to {target}",
+        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+    })
+    b.status = target
+    b.status_history = history
+
+    notify_user(
+        db,
+        b.customer_id,
+        f"Booking {target}",
+        f"{b.vendor.business_name if b.vendor else 'Vendor'} updated booking {b.booking_code} to {target}.",
+        notif_type="booking",
+        link_url="/bookings",
+    )
+
+    db.commit()
+    db.refresh(b)
+    return _booking_to_out(b, db)
+
+
+@router.post("/{booking_id}/cancel", response_model=BookingOut)
+def cancel_booking(
+    booking_id: int,
+    payload: BookingCancelRequest,
+    current_user: User = Depends(require_role("customer", "admin")),
+    db: Session = Depends(get_db),
+):
+    b = (
+        db.query(Booking)
+        .options(joinedload(Booking.customer), joinedload(Booking.vendor), joinedload(Booking.package), joinedload(Booking.items))
+        .filter(Booking.id == booking_id)
+        .first()
+    )
+    if not b:
+        raise HTTPException(status_code=404, detail="Booking not found.")
+    if current_user.role == "customer" and b.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied.")
+    if b.status in ("Completed", "Cancelled", "Rejected"):
+        raise HTTPException(status_code=400, detail=f"Booking already {b.status.lower()} and cannot be cancelled.")
+
+    cutoff_setting = db.query(PlatformSetting).filter(PlatformSetting.key == "cancellation_notice_days").first()
+    cutoff_days = int(cutoff_setting.value) if cutoff_setting and cutoff_setting.value.isdigit() else 7
+    days_until = (b.event_date - date.today()).days
+
+    if b.status in ("Confirmed", "In Progress") and days_until < 1 and current_user.role != "admin":
+        raise HTTPException(
+            status_code=400,
+            detail="Same-day or past confirmed events cannot be self-cancelled. Contact support.",
+        )
+
+    notice_note = (
+        f"Cancelled ({'within free notice window' if days_until >= cutoff_days else f'less than {cutoff_days} days notice'}): {payload.reason}"
+    )
+
+    # Release locked date if any
+    locked = db.query(Availability).filter(Availability.booking_id == b.id).first()
+    if locked:
+        db.delete(locked)
+
+    history = list(b.status_history or [])
+    history.append({
+        "status": "Cancelled",
+        "actor_role": current_user.role,
+        "note": notice_note,
+        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+    })
+    b.status = "Cancelled"
+    b.cancellation_reason = payload.reason
+    b.status_history = history
+
+    if b.vendor:
+        notify_user(
+            db,
+            b.vendor.user_id,
+            "Booking Cancelled",
+            f"Booking {b.booking_code} for {b.event_date.isoformat()} was cancelled by {b.customer.full_name if b.customer else 'customer'}.",
+            notif_type="booking",
+            link_url="/vendor/bookings",
+        )
+
+    db.commit()
+    db.refresh(b)
+    return _booking_to_out(b, db)
+
+
+@router.post("/{booking_id}/simulate-payment", response_model=BookingOut)
+def simulate_booking_payment(
+    booking_id: int,
+    payload: BookingPaymentSimRequest,
+    current_user: User = Depends(require_role("customer")),
+    db: Session = Depends(get_db),
+):
+    b = (
+        db.query(Booking)
+        .options(joinedload(Booking.customer), joinedload(Booking.vendor), joinedload(Booking.package), joinedload(Booking.items))
+        .filter(Booking.id == booking_id, Booking.customer_id == current_user.id)
+        .first()
+    )
+    if not b:
+        raise HTTPException(status_code=404, detail="Booking not found.")
+    if b.status not in ("Confirmed", "In Progress", "Completed"):
+        raise HTTPException(status_code=400, detail="Demo payment simulation is available once a booking is Confirmed.")
+
+    b.payment_simulation_status = payload.payment_type
+    history = list(b.status_history or [])
+    history.append({
+        "status": b.status,
+        "actor_role": "customer",
+        "note": f"Local demo simulation recorded: {payload.payment_type.replace('_', ' ')} (no real funds transferred)",
+        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+    })
+    b.status_history = history
+
+    if b.vendor:
+        notify_user(
+            db,
+            b.vendor.user_id,
+            "Demo Payment Simulated",
+            f"Customer marked {b.booking_code} as {payload.payment_type.replace('_', ' ')} (demo simulation).",
+            notif_type="booking",
+            link_url="/vendor/bookings",
+        )
+
+    db.commit()
+    db.refresh(b)
+    return _booking_to_out(b, db)
