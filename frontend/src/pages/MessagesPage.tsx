@@ -1,0 +1,179 @@
+import React, { useEffect, useState } from 'react';
+import { MessageSquare, Send } from 'lucide-react';
+import { api } from '../api/client';
+import { ChatMessage, Conversation } from '../types';
+import { useAuth } from '../context/AuthContext';
+import { EmptyState } from '../components/EmptyState';
+import { useMarketplace } from '../context/MarketplaceContext';
+
+export function MessagesPage() {
+  const { user } = useAuth();
+  const { notify } = useMarketplace();
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [activeId, setActiveId] = useState<number | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [draft, setDraft] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+
+  const loadConversations = () => {
+    api
+      .get<Conversation[]>('/conversations')
+      .then((list) => {
+        setConversations(list);
+        if (list.length > 0 && !activeId) {
+          setActiveId(list[0].id);
+        }
+      })
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadConversations();
+  }, []);
+
+  useEffect(() => {
+    if (!activeId) return;
+    api.get<ChatMessage[]>(`/conversations/${activeId}/messages`).then((msgs) => {
+      setMessages(msgs);
+      setConversations((prev) =>
+        prev.map((c) => (c.id === activeId ? { ...c, unread_count: 0 } : c))
+      );
+    });
+  }, [activeId]);
+
+  const handleSend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeId || !draft.trim()) return;
+    setSending(true);
+    try {
+      const msg = await api.post<ChatMessage>(`/conversations/${activeId}/messages`, {
+        content: draft.trim(),
+      });
+      setMessages((prev) => [...prev, msg]);
+      setDraft('');
+      setConversations((prev) =>
+        prev.map((c) => (c.id === activeId ? { ...c, last_message: msg.content } : c))
+      );
+    } catch (err: any) {
+      notify(err.message || 'Could not send message.', 'error');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const activeConv = conversations.find((c) => c.id === activeId);
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <div className="mb-5 border-b border-[#e4d7c3] pb-4">
+        <span className="text-xs font-semibold uppercase tracking-widest text-burgundy">
+          Direct Concierge Messaging
+        </span>
+        <h1 className="font-display mt-1 text-3xl font-bold text-charcoal">Messages</h1>
+      </div>
+
+      {loading ? (
+        <div className="h-96 animate-pulse rounded-2xl bg-ivory-200" />
+      ) : conversations.length === 0 ? (
+        <EmptyState
+          icon={<MessageSquare className="h-5 w-5" />}
+          title="No conversations yet"
+          description={
+            user?.role === 'customer'
+              ? 'Visit any vendor studio profile and click "Message Studio" to start a conversation.'
+              : 'Customer inquiries will appear here automatically.'
+          }
+        />
+      ) : (
+        <div className="luxury-card grid min-h-[500px] grid-cols-1 overflow-hidden rounded-2xl md:grid-cols-12">
+          {/* Threads */}
+          <div className="border-b border-ivory-200 bg-ivory-50 md:col-span-4 md:border-b-0 md:border-r">
+            <div className="divide-y divide-ivory-200">
+              {conversations.map((c) => {
+                const label = user?.role === 'vendor' ? c.customer_name : c.vendor_name;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setActiveId(c.id)}
+                    className={`flex w-full items-start justify-between gap-2 p-3.5 text-left transition-colors ${
+                      activeId === c.id ? 'bg-burgundy-50 border-l-4 border-burgundy' : 'hover:bg-ivory'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-charcoal">{label}</p>
+                      <p className="truncate text-[11px] font-medium text-burgundy">{c.subject}</p>
+                      {c.last_message && (
+                        <p className="mt-0.5 truncate text-[11px] text-charcoal-500">{c.last_message}</p>
+                      )}
+                    </div>
+                    {c.unread_count > 0 && (
+                      <span className="rounded-full bg-burgundy px-2 py-0.5 text-[10px] font-bold text-ivory-50">
+                        {c.unread_count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Chat Pane */}
+          <div className="flex flex-col md:col-span-8">
+            {activeConv ? (
+              <>
+                <div className="border-b border-ivory-200 bg-ivory px-5 py-3">
+                  <h2 className="font-display text-xl font-bold text-charcoal">
+                    {user?.role === 'vendor' ? activeConv.customer_name : activeConv.vendor_name}
+                  </h2>
+                  <p className="text-xs text-charcoal-500">{activeConv.subject}</p>
+                </div>
+
+                <div className="flex-1 space-y-3 overflow-y-auto p-5 max-h-[380px]">
+                  {messages.map((m) => {
+                    const mine = m.sender_id === user?.id;
+                    return (
+                      <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+                        <div
+                          className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-xs ${
+                            mine
+                              ? 'bg-burgundy text-ivory-50'
+                              : 'border border-ivory-300 bg-ivory text-charcoal'
+                          }`}
+                        >
+                          <p className="mb-0.5 text-[10px] opacity-75">
+                            {m.sender_name} • {new Date(m.created_at).toLocaleString()}
+                          </p>
+                          <p className="whitespace-pre-wrap leading-relaxed">{m.content}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <form onSubmit={handleSend} className="flex gap-2 border-t border-ivory-200 bg-ivory-50 p-3">
+                  <input
+                    type="text"
+                    required
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    placeholder="Type a message..."
+                    className="luxury-input flex-1"
+                  />
+                  <button type="submit" disabled={sending} className="btn-primary px-4">
+                    <Send className="h-4 w-4" /> Send
+                  </button>
+                </form>
+              </>
+            ) : (
+              <div className="flex flex-1 items-center justify-center text-xs text-charcoal-400">
+                Select a conversation to read messages.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
