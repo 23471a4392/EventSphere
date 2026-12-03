@@ -1,0 +1,248 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CalendarCheck, Check, Download, FileText, Mail, Phone, X, XCircle } from 'lucide-react';
+import { api, formatCurrency } from '../../api/client';
+import { Booking } from '../../types';
+import { StatusBadge } from '../../components/StatusBadge';
+import { EmptyState } from '../../components/EmptyState';
+import { useMarketplace } from '../../context/MarketplaceContext';
+
+const TABS = ['All', 'Requested', 'Under Review', 'Quotation Sent', 'Confirmed', 'In Progress', 'Completed', 'Cancelled', 'Rejected'];
+
+export function VendorBookingsPage() {
+  const { notify } = useMarketplace();
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [loading, setLoading] = useState(true);
+
+  const [rejectTarget, setRejectTarget] = useState<Booking | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [updatingId, setUpdatingId] = useState<number | null>(null);
+
+  const loadBookings = () => {
+    setLoading(true);
+    const param = statusFilter !== 'All' ? `?status=${encodeURIComponent(statusFilter)}` : '';
+    api
+      .get<Booking[]>(`/bookings/vendor${param}`)
+      .then(setBookings)
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadBookings();
+  }, [statusFilter]);
+
+  const updateStatus = async (bookingId: number, status: string, note?: string, rejection_reason?: string) => {
+    setUpdatingId(bookingId);
+    try {
+      await api.patch(`/bookings/${bookingId}/status`, { status, note, rejection_reason });
+      notify(`Booking updated to ${status}.`, 'success');
+      setRejectTarget(null);
+      setRejectReason('');
+      loadBookings();
+    } catch (err: any) {
+      notify(err.message || 'Status update failed.', 'error');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[#e4d7c3] pb-5">
+        <div>
+          <span className="text-xs font-semibold uppercase tracking-widest text-burgundy">
+            Studio Pipeline
+          </span>
+          <h1 className="font-display mt-1 text-3xl font-bold text-charcoal">
+            Booking Requests & Events
+          </h1>
+          <p className="mt-1 text-sm text-charcoal-600">
+            Review client requirements, accept or reject requests, send custom quotes, and update milestones.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => api.downloadCsv('/bookings/export/csv', 'vendor_bookings.csv')}
+          className="btn-secondary text-xs"
+        >
+          <Download className="h-3.5 w-3.5" /> Export CSV
+        </button>
+      </div>
+
+      <div className="mb-5 flex flex-wrap gap-1.5">
+        {TABS.map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => setStatusFilter(t)}
+            className={`rounded-full border px-3 py-1 text-xs font-medium ${
+              statusFilter === t
+                ? 'border-burgundy bg-burgundy text-ivory-50'
+                : 'border-[#dfd2be] bg-ivory-50 text-charcoal-600'
+            }`}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <div className="space-y-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="h-32 animate-pulse rounded-xl bg-ivory-200" />
+          ))}
+        </div>
+      ) : bookings.length === 0 ? (
+        <EmptyState
+          icon={<CalendarCheck className="h-5 w-5" />}
+          title="No bookings found"
+          description="Incoming customer booking requests matching this status filter will appear here."
+        />
+      ) : (
+        <div className="space-y-4">
+          {bookings.map((b) => (
+            <div key={b.id} className="luxury-card rounded-xl p-5">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold text-burgundy">{b.booking_code}</span>
+                    <StatusBadge status={b.status} />
+                  </div>
+                  <h2 className="font-display text-2xl font-bold text-charcoal">
+                    {b.event_type} — {b.customer_name}
+                  </h2>
+                  <p className="text-xs text-charcoal-600">
+                    <strong>Date:</strong> {b.event_date} • <strong>Location:</strong> {b.event_location} •{' '}
+                    <strong>Guests:</strong> {b.guest_count}
+                  </p>
+                  <div className="flex flex-wrap gap-3 pt-1 text-xs text-charcoal-500">
+                    <span className="inline-flex items-center gap-1"><Mail className="h-3.5 w-3.5" /> {b.customer_email}</span>
+                    {b.customer_phone && <span className="inline-flex items-center gap-1"><Phone className="h-3.5 w-3.5" /> {b.customer_phone}</span>}
+                  </div>
+                  {b.additional_requirements && (
+                    <p className="mt-2 rounded-lg bg-ivory p-2.5 text-xs text-charcoal-700">
+                      “{b.additional_requirements}”
+                    </p>
+                  )}
+                </div>
+
+                <div className="text-right">
+                  <span className="block text-[11px] uppercase text-charcoal-400">Package / Target</span>
+                  <span className="font-display text-2xl font-bold text-burgundy">
+                    {formatCurrency(b.total_amount)}
+                  </span>
+                  <p className="text-[11px] text-charcoal-500">Budget: {formatCurrency(b.budget)}</p>
+                </div>
+              </div>
+
+              {/* Action Controls */}
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-ivory-200 pt-3">
+                <div className="flex flex-wrap gap-2">
+                  {['Requested', 'Under Review'].includes(b.status) && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={updatingId === b.id}
+                        onClick={() => updateStatus(b.id, 'Confirmed', 'Accepted by studio')}
+                        className="btn-forest px-3 py-1.5 text-xs"
+                      >
+                        <Check className="h-3.5 w-3.5" /> Accept & Confirm
+                      </button>
+                      <Link
+                        to={`/vendor/quotations?booking=${b.id}&customer=${b.customer_id}`}
+                        className="btn-secondary px-3 py-1.5 text-xs"
+                      >
+                        <FileText className="h-3.5 w-3.5" /> Prepare Quotation
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setRejectTarget(b)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-burgundy-200 bg-burgundy-50 px-3 py-1.5 text-xs font-medium text-burgundy hover:bg-burgundy-100"
+                      >
+                        <XCircle className="h-3.5 w-3.5" /> Reject
+                      </button>
+                    </>
+                  )}
+                  {b.status === 'Confirmed' && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={updatingId === b.id}
+                        onClick={() => updateStatus(b.id, 'In Progress', 'Event preparation underway')}
+                        className="btn-primary px-3 py-1.5 text-xs"
+                      >
+                        Mark In Progress
+                      </button>
+                      <button
+                        type="button"
+                        disabled={updatingId === b.id}
+                        onClick={() => updateStatus(b.id, 'Completed', 'Celebration completed')}
+                        className="btn-forest px-3 py-1.5 text-xs"
+                      >
+                        Mark Completed
+                      </button>
+                    </>
+                  )}
+                  {b.status === 'In Progress' && (
+                    <button
+                      type="button"
+                      disabled={updatingId === b.id}
+                      onClick={() => updateStatus(b.id, 'Completed', 'Celebration completed')}
+                      className="btn-forest px-3 py-1.5 text-xs"
+                    >
+                      Mark Completed
+                    </button>
+                  )}
+                </div>
+                <span className="text-[11px] text-charcoal-400">
+                  Demo Payment: <strong className="capitalize">{b.payment_simulation_status.replace('_', ' ')}</strong>
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Reject Reason Modal */}
+      {rejectTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/55 p-4 backdrop-blur-sm">
+          <div className="luxury-card w-full max-w-md rounded-2xl p-6 shadow-elevated">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="font-display text-2xl font-bold text-charcoal">
+                Reject Booking {rejectTarget.booking_code}
+              </h3>
+              <button type="button" onClick={() => setRejectTarget(null)}>
+                <X className="h-4 w-4 text-charcoal-500" />
+              </button>
+            </div>
+            <p className="mb-3 text-xs text-charcoal-600">
+              Provide a clear reason to notify {rejectTarget.customer_name}.
+            </p>
+            <textarea
+              rows={3}
+              required
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              className="luxury-input"
+              placeholder="e.g. Unavailability on requested travel dates or guest capacity mismatch."
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" onClick={() => setRejectTarget(null)} className="btn-secondary">
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={rejectReason.trim().length < 3 || updatingId === rejectTarget.id}
+                onClick={() => updateStatus(rejectTarget.id, 'Rejected', rejectReason, rejectReason)}
+                className="btn-primary"
+              >
+                Confirm Rejection
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
