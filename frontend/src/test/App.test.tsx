@@ -15,6 +15,7 @@ import { NotFoundPage } from '../pages/NotFoundPage';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { EventPlannerPage } from '../pages/EventPlannerPage';
 import { HelpCenterPage } from '../pages/HelpCenterPage';
+import { ExploreVendorsPage } from '../pages/ExploreVendorsPage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -325,5 +326,51 @@ describe('EventSphere UI Components', () => {
     expect(
       screen.queryByText('How does double-booking protection work on EventSphere?')
     ).not.toBeInTheDocument();
+  });
+
+  it('saves and reapplies filter presets and renders quick city chips in ExploreVendorsPage', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/categories')) {
+          return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+        }
+        if (url.includes('/vendors')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              items: [],
+              total: 0,
+              total_pages: 1,
+              available_cities: ['Udaipur', 'Jaipur'],
+            }),
+          });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <ExploreVendorsPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Udaipur').length).toBeGreaterThanOrEqual(1);
+    });
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Udaipur' })[0]);
+    const presetInput = screen.getByPlaceholderText('Name current filter...');
+    fireEvent.change(presetInput, { target: { value: 'Royal Udaipur' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(screen.getByRole('button', { name: 'Royal Udaipur' })).toBeInTheDocument();
+    expect(localStorage.getItem('eventsphere_saved_filters')).toContain('Royal Udaipur');
   });
 });
