@@ -149,6 +149,12 @@ def create_booking(
     if not vp or vp.approval_status != "approved":
         raise HTTPException(status_code=404, detail="Approved vendor not found.")
 
+    if vp.max_capacity and payload.guest_count > vp.max_capacity:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Guest count ({payload.guest_count}) exceeds {vp.business_name}'s maximum capacity of {vp.max_capacity} guests.",
+        )
+
     check_vendor_date_available(db, vp.id, payload.event_date)
 
     pkg = None

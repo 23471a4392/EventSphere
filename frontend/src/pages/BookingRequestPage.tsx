@@ -264,8 +264,23 @@ export function BookingRequestPage() {
                 <input type="text" required value={eventLocation} onChange={(e) => setEventLocation(e.target.value)} className="luxury-input" placeholder="e.g. Taj Lake Palace, Udaipur" />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium">Estimated Guests *</label>
-                <input type="number" required min={1} max={20000} value={guestCount} onChange={(e) => setGuestCount(Number(e.target.value))} className="luxury-input" />
+                <label className="mb-1 block text-xs font-medium">
+                  Estimated Guests * {vendor.max_capacity ? `(Max ${vendor.max_capacity})` : ''}
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={vendor.max_capacity || 20000}
+                  value={guestCount}
+                  onChange={(e) => setGuestCount(Number(e.target.value))}
+                  className={`luxury-input ${vendor.max_capacity && guestCount > vendor.max_capacity ? 'border-burgundy ring-1 ring-burgundy' : ''}`}
+                />
+                {vendor.max_capacity && guestCount > vendor.max_capacity && (
+                  <p className="mt-1 text-[11px] font-medium text-burgundy">
+                    Exceeds studio capacity of {vendor.max_capacity} guests.
+                  </p>
+                )}
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium">Target Budget (INR) *</label>
