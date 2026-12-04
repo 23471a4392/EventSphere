@@ -14,6 +14,7 @@ import { QuotationsPage } from '../pages/QuotationsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { EventPlannerPage } from '../pages/EventPlannerPage';
+import { HelpCenterPage } from '../pages/HelpCenterPage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -307,5 +308,22 @@ describe('EventSphere UI Components', () => {
     expect(input.type).toBe('text');
     fireEvent.click(screen.getByLabelText('Hide password'));
     expect(input.type).toBe('password');
+  });
+
+  it('filters HelpCenterPage FAQs by topic and search keyword', () => {
+    render(
+      <MemoryRouter>
+        <HelpCenterPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByText('Celebration Planning & Platform FAQ')).toBeInTheDocument();
+    const search = screen.getByPlaceholderText(/Search questions/i);
+    fireEvent.change(search, { target: { value: 'iCalendar' } });
+    expect(
+      screen.getByText('Can I download official booking summaries or add events to my calendar?')
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('How does double-booking protection work on EventSphere?')
+    ).not.toBeInTheDocument();
   });
 });
