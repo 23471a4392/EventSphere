@@ -492,3 +492,40 @@ class PlatformSetting(Base):
     value = Column(Text, nullable=False)
     description = Column(String(255), nullable=True)
     updated_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class EventPlan(Base):
+    __tablename__ = "event_plans"
+
+    id = Column(Integer, primary_key=True, index=True)
+    customer_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String(180), nullable=False)
+    event_type = Column(String(100), nullable=False)
+    event_date = Column(Date, nullable=True)
+    city = Column(String(100), nullable=True)
+    venue_name = Column(String(200), nullable=True)
+    guest_count = Column(Integer, nullable=False, default=150)
+    total_budget = Column(Float, nullable=False, default=0.0)
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
+
+    customer = relationship("User", foreign_keys=[customer_id])
+    checklist_items = relationship(
+        "EventChecklistItem", back_populates="event_plan", cascade="all, delete-orphan"
+    )
+
+
+class EventChecklistItem(Base):
+    __tablename__ = "event_checklist_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    event_plan_id = Column(Integer, ForeignKey("event_plans.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String(200), nullable=False)
+    category_label = Column(String(100), nullable=True)
+    allocated_budget = Column(Float, nullable=False, default=0.0)
+    due_date = Column(Date, nullable=True)
+    is_completed = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+    event_plan = relationship("EventPlan", back_populates="checklist_items")
