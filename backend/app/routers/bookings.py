@@ -4,7 +4,7 @@ from io import StringIO
 import uuid
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
@@ -28,6 +28,7 @@ from app.schemas.schemas import (
     BookingStatusUpdate,
 )
 from app.services.notifications import notify_user
+from app.services.pdf_export import generate_booking_pdf
 
 router = APIRouter(prefix="/api/bookings", tags=["Bookings"])
 
@@ -391,6 +392,35 @@ def update_booking_status(
     return _booking_to_out(b, db)
 
 
+@router.get("/{booking_id}/pdf")
+def export_booking_pdf(
+    booking_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    b = (
+        db.query(Booking)
+        .options(joinedload(Booking.customer), joinedload(Booking.vendor), joinedload(Booking.package), joinedload(Booking.items))
+        .filter(Booking.id == booking_id)
+        .first()
+    )
+    if not b:
+        raise HTTPException(status_code=404, detail="Booking not found.")
+    if current_user.role == "customer" and b.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied.")
+    if current_user.role == "vendor":
+        vp = db.query(VendorProfile).filter(VendorProfile.user_id == current_user.id).first()
+        if not vp or b.vendor_id != vp.id:
+            raise HTTPException(status_code=403, detail="Access denied.")
+
+    pdf_bytes = generate_booking_pdf(b)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename={b.booking_code}.pdf"},
+    )
+
+
 @router.post("/{booking_id}/cancel", response_model=BookingOut)
 def cancel_booking(
     booking_id: int,
@@ -456,6 +486,35 @@ def cancel_booking(
     return _booking_to_out(b, db)
 
 
+@router.get("/{booking_id}/pdf")
+def export_booking_pdf(
+    booking_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    b = (
+        db.query(Booking)
+        .options(joinedload(Booking.customer), joinedload(Booking.vendor), joinedload(Booking.package), joinedload(Booking.items))
+        .filter(Booking.id == booking_id)
+        .first()
+    )
+    if not b:
+        raise HTTPException(status_code=404, detail="Booking not found.")
+    if current_user.role == "customer" and b.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied.")
+    if current_user.role == "vendor":
+        vp = db.query(VendorProfile).filter(VendorProfile.user_id == current_user.id).first()
+        if not vp or b.vendor_id != vp.id:
+            raise HTTPException(status_code=403, detail="Access denied.")
+
+    pdf_bytes = generate_booking_pdf(b)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename={b.booking_code}.pdf"},
+    )
+
+
 @router.post("/{booking_id}/simulate-payment", response_model=BookingOut)
 def simulate_booking_payment(
     booking_id: int,
@@ -497,3 +556,32 @@ def simulate_booking_payment(
     db.commit()
     db.refresh(b)
     return _booking_to_out(b, db)
+
+
+@router.get("/{booking_id}/pdf")
+def export_booking_pdf(
+    booking_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    b = (
+        db.query(Booking)
+        .options(joinedload(Booking.customer), joinedload(Booking.vendor), joinedload(Booking.package), joinedload(Booking.items))
+        .filter(Booking.id == booking_id)
+        .first()
+    )
+    if not b:
+        raise HTTPException(status_code=404, detail="Booking not found.")
+    if current_user.role == "customer" and b.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied.")
+    if current_user.role == "vendor":
+        vp = db.query(VendorProfile).filter(VendorProfile.user_id == current_user.id).first()
+        if not vp or b.vendor_id != vp.id:
+            raise HTTPException(status_code=403, detail="Access denied.")
+
+    pdf_bytes = generate_booking_pdf(b)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename={b.booking_code}.pdf"},
+    )

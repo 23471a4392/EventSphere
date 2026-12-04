@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FileText, Plus, Send, Trash2, X } from 'lucide-react';
+import { Download, FileText, Plus, Send, Trash2, X } from 'lucide-react';
 import { api, formatCurrency } from '../../api/client';
 import { Booking, Quotation } from '../../types';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -206,11 +206,20 @@ export function VendorQuotationsPage() {
 
               <div className="mt-3 flex items-center justify-between text-xs text-charcoal-500">
                 <span>Expiry: {q.expiry_date || 'None'}</span>
-                {q.status === 'Draft' && (
-                  <button type="button" onClick={() => sendDraft(q.id)} className="btn-forest px-3 py-1 text-xs">
-                    <Send className="h-3 w-3" /> Send to Client
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => api.downloadFile(`/quotations/${q.id}/pdf`, `${q.quotation_code}.pdf`)}
+                    className="btn-secondary px-2.5 py-1 text-xs"
+                  >
+                    <Download className="h-3 w-3" /> PDF
                   </button>
-                )}
+                  {q.status === 'Draft' && (
+                    <button type="button" onClick={() => sendDraft(q.id)} className="btn-forest px-3 py-1 text-xs">
+                      <Send className="h-3 w-3" /> Send to Client
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           ))}

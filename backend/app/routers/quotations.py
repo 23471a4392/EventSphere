@@ -2,6 +2,7 @@ from datetime import date, datetime, timezone
 import uuid
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
@@ -23,6 +24,7 @@ from app.schemas.schemas import (
     QuotationRequestFromCustomer,
 )
 from app.services.notifications import notify_user
+from app.services.pdf_export import generate_quotation_pdf
 
 router = APIRouter(prefix="/api/quotations", tags=["Quotations"])
 
@@ -307,6 +309,36 @@ def send_draft_quotation(
     return _quotation_to_out(q)
 
 
+@router.get("/{quotation_id}/pdf")
+def export_quotation_pdf(
+    quotation_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    q = (
+        db.query(Quotation)
+        .options(joinedload(Quotation.customer), joinedload(Quotation.vendor), joinedload(Quotation.items))
+        .filter(Quotation.id == quotation_id)
+        .first()
+    )
+    if not q:
+        raise HTTPException(status_code=404, detail="Quotation not found.")
+
+    if current_user.role == "customer" and q.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied.")
+    if current_user.role == "vendor":
+        vp = db.query(VendorProfile).filter(VendorProfile.user_id == current_user.id).first()
+        if not vp or q.vendor_id != vp.id:
+            raise HTTPException(status_code=403, detail="Access denied.")
+
+    pdf_bytes = generate_quotation_pdf(q)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename={q.quotation_code}.pdf"},
+    )
+
+
 @router.post("/{quotation_id}/respond", response_model=QuotationOut)
 def respond_to_quotation(
     quotation_id: int,
@@ -434,3 +466,33 @@ def respond_to_quotation(
     db.commit()
     db.refresh(q)
     return _quotation_to_out(q)
+
+
+@router.get("/{quotation_id}/pdf")
+def export_quotation_pdf(
+    quotation_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    q = (
+        db.query(Quotation)
+        .options(joinedload(Quotation.customer), joinedload(Quotation.vendor), joinedload(Quotation.items))
+        .filter(Quotation.id == quotation_id)
+        .first()
+    )
+    if not q:
+        raise HTTPException(status_code=404, detail="Quotation not found.")
+
+    if current_user.role == "customer" and q.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied.")
+    if current_user.role == "vendor":
+        vp = db.query(VendorProfile).filter(VendorProfile.user_id == current_user.id).first()
+        if not vp or q.vendor_id != vp.id:
+            raise HTTPException(status_code=403, detail="Access denied.")
+
+    pdf_bytes = generate_quotation_pdf(q)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename={q.quotation_code}.pdf"},
+    )

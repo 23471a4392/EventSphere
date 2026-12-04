@@ -203,13 +203,22 @@ export function MyBookingsPage() {
               </div>
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-ivory-200 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setDetailBooking(b)}
-                  className="btn-secondary px-3 py-1.5 text-xs"
-                >
-                  <History className="h-3.5 w-3.5" /> Details & Timeline
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDetailBooking(b)}
+                    className="btn-secondary px-3 py-1.5 text-xs"
+                  >
+                    <History className="h-3.5 w-3.5" /> Details & Timeline
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => api.downloadFile(`/bookings/${b.id}/pdf`, `${b.booking_code}.pdf`)}
+                    className="btn-secondary px-3 py-1.5 text-xs"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Summary PDF
+                  </button>
+                </div>
 
                 <div className="flex flex-wrap items-center gap-2">
                   {['Confirmed', 'In Progress', 'Completed'].includes(b.status) && !b.has_review && (

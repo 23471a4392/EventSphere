@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, FileText, Plus, Scale, X } from 'lucide-react';
+import { Check, Download, FileText, Plus, Scale, X } from 'lucide-react';
 import { api, formatCurrency } from '../api/client';
 import { Quotation, VendorCard } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
@@ -237,9 +237,18 @@ export function QuotationsPage() {
                   />
                   Compare quote
                 </label>
-                <button type="button" onClick={() => openDetail(q)} className="btn-primary px-3.5 py-1.5 text-xs">
-                  View Breakdown & Respond
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => api.downloadFile(`/quotations/${q.id}/pdf`, `${q.quotation_code}.pdf`)}
+                    className="btn-secondary px-3 py-1.5 text-xs"
+                  >
+                    <Download className="h-3.5 w-3.5" /> PDF
+                  </button>
+                  <button type="button" onClick={() => openDetail(q)} className="btn-primary px-3.5 py-1.5 text-xs">
+                    View Breakdown & Respond
+                  </button>
+                </div>
               </div>
             </div>
           ))}
