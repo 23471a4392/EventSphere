@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api } from '../api/client';
-import { AppNotification, VendorCard } from '../types';
+import { AppNotification, ChatMessage, VendorCard } from '../types';
 import { useAuth } from './AuthContext';
 
 export interface ToastItem {
@@ -17,6 +17,8 @@ interface MarketplaceContextType {
   toggleFavorite: (vendorId: number) => Promise<void>;
   unreadNotifications: number;
   refreshNotifications: () => Promise<void>;
+  lastChatMessage: ChatMessage | null;
+  wsConnected: boolean;
   toasts: ToastItem[];
   notify: (message: string, variant?: 'success' | 'error' | 'info') => void;
   dismissToast: (id: number) => void;
@@ -36,6 +38,8 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   });
   const [favoriteIds, setFavoriteIds] = useState<number[]>([]);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [lastChatMessage, setLastChatMessage] = useState<ChatMessage | null>(null);
+  const [wsConnected, setWsConnected] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const dismissToast = useCallback((id: number) => {
@@ -79,6 +83,55 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     }
     refreshNotifications();
   }, [user, refreshNotifications]);
+
+  // Real-time WebSocket subscription for live notifications and chat events
+  useEffect(() => {
+    if (!user || typeof WebSocket === 'undefined') {
+      setWsConnected(false);
+      return;
+    }
+    const token = localStorage.getItem('eventsphere_token');
+    if (!token) return;
+
+    const apiBase = import.meta.env.VITE_API_BASE_URL || '/api';
+    let wsUrl: string;
+    if (apiBase.startsWith('http')) {
+      wsUrl = apiBase.replace(/^http/, 'ws') + `/ws?token=${encodeURIComponent(token)}`;
+    } else {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      wsUrl = `${proto}//${window.location.host}/api/ws?token=${encodeURIComponent(token)}`;
+    }
+
+    let ws: WebSocket | null = null;
+    try {
+      ws = new WebSocket(wsUrl);
+      ws.onopen = () => setWsConnected(true);
+      ws.onclose = () => setWsConnected(false);
+      ws.onerror = () => setWsConnected(false);
+      ws.onmessage = (evt) => {
+        try {
+          const payload = JSON.parse(evt.data);
+          if (payload.event === 'notification' && payload.data) {
+            setUnreadNotifications((n) => n + 1);
+            notify(`${payload.data.title}: ${payload.data.message}`, 'info');
+          } else if (payload.event === 'chat_message' && payload.data) {
+            setLastChatMessage(payload.data as ChatMessage);
+          }
+        } catch {
+          // ignore malformed event
+        }
+      };
+    } catch {
+      setWsConnected(false);
+    }
+
+    return () => {
+      if (ws && ws.readyState < WebSocket.CLOSING) {
+        ws.close();
+      }
+      setWsConnected(false);
+    };
+  }, [user, notify]);
 
   const toggleCompare = (vendorId: number) => {
     setCompareIds((prev) => {
@@ -128,6 +181,8 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         toggleFavorite,
         unreadNotifications,
         refreshNotifications,
+        lastChatMessage,
+        wsConnected,
         toasts,
         notify,
         dismissToast,

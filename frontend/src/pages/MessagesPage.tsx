@@ -8,7 +8,7 @@ import { useMarketplace } from '../context/MarketplaceContext';
 
 export function MessagesPage() {
   const { user } = useAuth();
-  const { notify } = useMarketplace();
+  const { notify, lastChatMessage, wsConnected } = useMarketplace();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeId, setActiveId] = useState<number | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -42,6 +42,26 @@ export function MessagesPage() {
     });
   }, [activeId]);
 
+  useEffect(() => {
+    if (!lastChatMessage) return;
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.id === lastChatMessage.conversation_id
+          ? {
+              ...c,
+              last_message: lastChatMessage.content,
+              unread_count: c.id === activeId ? 0 : c.unread_count + 1,
+            }
+          : c
+      )
+    );
+    if (lastChatMessage.conversation_id === activeId) {
+      setMessages((prev) =>
+        prev.some((m) => m.id === lastChatMessage.id) ? prev : [...prev, lastChatMessage]
+      );
+    }
+  }, [lastChatMessage, activeId]);
+
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeId || !draft.trim()) return;
@@ -66,11 +86,17 @@ export function MessagesPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <div className="mb-5 border-b border-[#e4d7c3] pb-4">
-        <span className="text-xs font-semibold uppercase tracking-widest text-burgundy">
-          Direct Concierge Messaging
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-2 border-b border-[#e4d7c3] pb-4">
+        <div>
+          <span className="text-xs font-semibold uppercase tracking-widest text-burgundy">
+            Direct Concierge Messaging
+          </span>
+          <h1 className="font-display mt-1 text-3xl font-bold text-charcoal">Messages</h1>
+        </div>
+        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${wsConnected ? 'bg-forest-100 text-forest-700' : 'bg-ivory-200 text-charcoal-500'}`}>
+          <span className={`h-2 w-2 rounded-full ${wsConnected ? 'bg-forest' : 'bg-charcoal-400'}`} />
+          {wsConnected ? 'Live Connected' : 'Standard Sync'}
         </span>
-        <h1 className="font-display mt-1 text-3xl font-bold text-charcoal">Messages</h1>
       </div>
 
       {loading ? (

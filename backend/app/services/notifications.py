@@ -1,6 +1,7 @@
 from typing import Optional
 from sqlalchemy.orm import Session
 from app.models.models import Notification
+from app.services.ws_manager import ws_manager
 
 
 def notify_user(
@@ -20,4 +21,16 @@ def notify_user(
         is_read=False,
     )
     db.add(notif)
+    ws_manager.dispatch(
+        user_id,
+        {
+            "event": "notification",
+            "data": {
+                "title": title,
+                "message": message,
+                "type": notif_type,
+                "link_url": link_url,
+            },
+        },
+    )
     return notif
