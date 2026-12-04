@@ -69,6 +69,20 @@ def get_admin_dashboard(
         for b in bookings
         if b.status in ("Confirmed", "In Progress", "Completed")
     )
+    comm_setting = db.query(PlatformSetting).filter(PlatformSetting.key == "platform_commission_sim").first()
+    try:
+        commission_rate = float(comm_setting.value) if comm_setting else 8.5
+    except ValueError:
+        commission_rate = 8.5
+    simulated_commission_revenue = round(platform_revenue_sim * (commission_rate / 100.0), 2)
+
+    status_counts = {}
+    for b in bookings:
+        status_counts[b.status] = status_counts.get(b.status, 0) + 1
+    booking_status_breakdown = [
+        {"status": st, "count": cnt}
+        for st, cnt in sorted(status_counts.items(), key=lambda x: x[1], reverse=True)
+    ]
 
     # Popular categories from approved vendors & bookings
     categories = db.query(VendorCategory).order_by(VendorCategory.display_order.asc()).all()
@@ -104,10 +118,13 @@ def get_admin_dashboard(
             "total_bookings": total_bookings,
             "booking_conversion_rate": conversion_rate,
             "platform_revenue_simulation": platform_revenue_sim,
+            "commission_rate_pct": commission_rate,
+            "simulated_commission_revenue": simulated_commission_revenue,
             "open_reports": open_reports,
         },
         "popular_categories": popular_categories[:8],
         "booking_trends": booking_trends,
+        "booking_status_breakdown": booking_status_breakdown,
         "recent_registrations": [UserSummary.model_validate(u) for u in recent_users],
     }
 
