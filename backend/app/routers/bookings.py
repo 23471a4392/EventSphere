@@ -25,6 +25,7 @@ from app.schemas.schemas import (
     BookingItemOut,
     BookingOut,
     BookingPaymentSimRequest,
+    BookingRescheduleRequest,
     BookingStatusUpdate,
 )
 from app.services.notifications import notify_user
@@ -399,12 +400,14 @@ def update_booking_status(
     return _booking_to_out(b, db)
 
 
-@router.get("/{booking_id}/pdf")
-def export_booking_pdf(
+@router.patch("/{booking_id}/reschedule", response_model=BookingOut)
+def reschedule_booking(
     booking_id: int,
-    current_user: User = Depends(get_current_user),
+    payload: BookingRescheduleRequest,
+    current_user: User = Depends(require_role("customer", "admin")),
     db: Session = Depends(get_db),
 ):
+    """Move an active booking to a new future date after verifying studio availability."""
     b = (
         db.query(Booking)
         .options(joinedload(Booking.customer), joinedload(Booking.vendor), joinedload(Booking.package), joinedload(Booking.items))
@@ -415,46 +418,50 @@ def export_booking_pdf(
         raise HTTPException(status_code=404, detail="Booking not found.")
     if current_user.role == "customer" and b.customer_id != current_user.id:
         raise HTTPException(status_code=403, detail="Access denied.")
-    if current_user.role == "vendor":
-        vp = db.query(VendorProfile).filter(VendorProfile.user_id == current_user.id).first()
-        if not vp or b.vendor_id != vp.id:
-            raise HTTPException(status_code=403, detail="Access denied.")
+    if b.status in ("Completed", "Cancelled", "Rejected"):
+        raise HTTPException(status_code=400, detail=f"Booking is {b.status.lower()} and cannot be rescheduled.")
+    if payload.new_event_date < date.today():
+        raise HTTPException(status_code=400, detail="New event date cannot be in the past.")
+    if payload.new_event_date == b.event_date:
+        raise HTTPException(status_code=400, detail="Please choose a different date from the current event date.")
 
-    pdf_bytes = generate_booking_pdf(b)
-    return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
-        headers={"Content-Disposition": f"attachment; filename={b.booking_code}.pdf"},
-    )
+    check_vendor_date_available(db, b.vendor_id, payload.new_event_date, exclude_booking_id=b.id)
+    old_date = b.event_date
+    b.event_date = payload.new_event_date
 
+    # Move any existing Availability lock for Confirmed / In Progress bookings.
+    locked = db.query(Availability).filter(Availability.booking_id == b.id).first()
+    if locked:
+        db.delete(locked)
+        db.flush()
+        lock_vendor_date(db, b.vendor_id, payload.new_event_date, b)
 
-@router.get("/{booking_id}/ics")
-def export_booking_ics(
-    booking_id: int,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    b = (
-        db.query(Booking)
-        .options(joinedload(Booking.customer), joinedload(Booking.vendor))
-        .filter(Booking.id == booking_id)
-        .first()
-    )
-    if not b:
-        raise HTTPException(status_code=404, detail="Booking not found.")
-    if current_user.role == "customer" and b.customer_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Access denied.")
-    if current_user.role == "vendor":
-        vp = db.query(VendorProfile).filter(VendorProfile.user_id == current_user.id).first()
-        if not vp or b.vendor_id != vp.id:
-            raise HTTPException(status_code=403, detail="Access denied.")
+    note = f"Rescheduled from {old_date.isoformat()} to {payload.new_event_date.isoformat()}"
+    if payload.reason and payload.reason.strip():
+        note = f"{note}: {payload.reason.strip()}"
 
-    ics_content = generate_booking_ics(b)
-    return Response(
-        content=ics_content,
-        media_type="text/calendar; charset=utf-8",
-        headers={"Content-Disposition": f"attachment; filename={b.booking_code}.ics"},
-    )
+    history = list(b.status_history or [])
+    history.append({
+        "status": b.status,
+        "actor_role": current_user.role,
+        "note": note,
+        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+    })
+    b.status_history = history
+
+    if b.vendor:
+        notify_user(
+            db,
+            b.vendor.user_id,
+            "Booking Rescheduled",
+            f"{b.booking_code} was rescheduled from {old_date.isoformat()} to {payload.new_event_date.isoformat()}.",
+            notif_type="booking",
+            link_url="/vendor/bookings",
+        )
+
+    db.commit()
+    db.refresh(b)
+    return _booking_to_out(b, db)
 
 
 @router.post("/{booking_id}/cancel", response_model=BookingOut)
@@ -520,64 +527,6 @@ def cancel_booking(
     db.commit()
     db.refresh(b)
     return _booking_to_out(b, db)
-
-
-@router.get("/{booking_id}/pdf")
-def export_booking_pdf(
-    booking_id: int,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    b = (
-        db.query(Booking)
-        .options(joinedload(Booking.customer), joinedload(Booking.vendor), joinedload(Booking.package), joinedload(Booking.items))
-        .filter(Booking.id == booking_id)
-        .first()
-    )
-    if not b:
-        raise HTTPException(status_code=404, detail="Booking not found.")
-    if current_user.role == "customer" and b.customer_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Access denied.")
-    if current_user.role == "vendor":
-        vp = db.query(VendorProfile).filter(VendorProfile.user_id == current_user.id).first()
-        if not vp or b.vendor_id != vp.id:
-            raise HTTPException(status_code=403, detail="Access denied.")
-
-    pdf_bytes = generate_booking_pdf(b)
-    return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
-        headers={"Content-Disposition": f"attachment; filename={b.booking_code}.pdf"},
-    )
-
-
-@router.get("/{booking_id}/ics")
-def export_booking_ics(
-    booking_id: int,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    b = (
-        db.query(Booking)
-        .options(joinedload(Booking.customer), joinedload(Booking.vendor))
-        .filter(Booking.id == booking_id)
-        .first()
-    )
-    if not b:
-        raise HTTPException(status_code=404, detail="Booking not found.")
-    if current_user.role == "customer" and b.customer_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Access denied.")
-    if current_user.role == "vendor":
-        vp = db.query(VendorProfile).filter(VendorProfile.user_id == current_user.id).first()
-        if not vp or b.vendor_id != vp.id:
-            raise HTTPException(status_code=403, detail="Access denied.")
-
-    ics_content = generate_booking_ics(b)
-    return Response(
-        content=ics_content,
-        media_type="text/calendar; charset=utf-8",
-        headers={"Content-Disposition": f"attachment; filename={b.booking_code}.ics"},
-    )
 
 
 @router.post("/{booking_id}/simulate-payment", response_model=BookingOut)

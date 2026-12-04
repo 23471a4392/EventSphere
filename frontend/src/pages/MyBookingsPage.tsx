@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CalendarCheck,
+  CalendarClock,
   CreditCard,
   Download,
   History,
@@ -29,6 +30,9 @@ export function MyBookingsPage() {
   const [detailBooking, setDetailBooking] = useState<Booking | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
   const [cancelReason, setCancelReason] = useState('');
+  const [rescheduleTarget, setRescheduleTarget] = useState<Booking | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState('');
+  const [rescheduleReason, setRescheduleReason] = useState('');
   const [reviewTarget, setReviewTarget] = useState<Booking | null>(null);
   const [rating, setRating] = useState(5);
   const [reviewTitle, setReviewTitle] = useState('');
@@ -79,6 +83,30 @@ export function MyBookingsPage() {
       loadBookings();
     } catch (err: any) {
       notify(err.message || 'Simulation failed.', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRescheduleBooking = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rescheduleTarget || !rescheduleDate) {
+      notify('Please pick a new future event date.', 'error');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await api.patch(`/bookings/${rescheduleTarget.id}/reschedule`, {
+        new_event_date: rescheduleDate,
+        reason: rescheduleReason.trim() || undefined,
+      });
+      notify(`Booking ${rescheduleTarget.booking_code} rescheduled to ${rescheduleDate}.`, 'success');
+      setRescheduleTarget(null);
+      setRescheduleDate('');
+      setRescheduleReason('');
+      loadBookings();
+    } catch (err: any) {
+      notify(err.message || 'Could not reschedule booking.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -269,13 +297,26 @@ export function MyBookingsPage() {
                     </button>
                   )}
                   {!['Completed', 'Cancelled', 'Rejected'].includes(b.status) && (
-                    <button
-                      type="button"
-                      onClick={() => setCancelTarget(b)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-burgundy-200 bg-burgundy-50 px-3 py-1.5 text-xs font-medium text-burgundy hover:bg-burgundy-100"
-                    >
-                      <XCircle className="h-3.5 w-3.5" /> Cancel Booking
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRescheduleTarget(b);
+                          setRescheduleDate(b.event_date);
+                          setRescheduleReason('');
+                        }}
+                        className="btn-secondary px-3 py-1.5 text-xs"
+                      >
+                        <CalendarClock className="h-3.5 w-3.5" /> Reschedule
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCancelTarget(b)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-burgundy-200 bg-burgundy-50 px-3 py-1.5 text-xs font-medium text-burgundy hover:bg-burgundy-100"
+                      >
+                        <XCircle className="h-3.5 w-3.5" /> Cancel Booking
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -388,6 +429,61 @@ export function MyBookingsPage() {
           className="luxury-input text-xs"
         />
       </ConfirmModal>
+
+      {/* Reschedule Modal */}
+      {rescheduleTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/55 p-4 backdrop-blur-sm">
+          <div className="luxury-card w-full max-w-md rounded-2xl p-6 shadow-elevated">
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-burgundy">
+                  {rescheduleTarget.booking_code}
+                </span>
+                <h3 className="font-display text-2xl font-bold text-charcoal">
+                  Reschedule Event Date
+                </h3>
+              </div>
+              <button type="button" onClick={() => setRescheduleTarget(null)}>
+                <X className="h-4 w-4 text-charcoal-500" />
+              </button>
+            </div>
+            <form onSubmit={handleRescheduleBooking} className="space-y-3">
+              <p className="text-xs text-charcoal-500">
+                Current date for <strong>{rescheduleTarget.vendor_name}</strong>: {rescheduleTarget.event_date}.
+              </p>
+              <div>
+                <label className="mb-1 block text-xs font-medium">New Future Event Date *</label>
+                <input
+                  type="date"
+                  required
+                  min={new Date().toISOString().split('T')[0]}
+                  value={rescheduleDate}
+                  onChange={(e) => setRescheduleDate(e.target.value)}
+                  className="luxury-input"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium">Note for Vendor (optional)</label>
+                <textarea
+                  rows={2}
+                  value={rescheduleReason}
+                  onChange={(e) => setRescheduleReason(e.target.value)}
+                  placeholder="Venue shift or family calendar adjustment..."
+                  className="luxury-input"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setRescheduleTarget(null)} className="btn-secondary">
+                  Keep Current Date
+                </button>
+                <button type="submit" disabled={submitting} className="btn-primary">
+                  {submitting ? 'Rescheduling...' : 'Confirm New Date'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Write Review Modal */}
       {reviewTarget && (
