@@ -158,6 +158,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <NavLink to="/dashboard" className={navLinkCls}>
                   Dashboard
                 </NavLink>
+                <NavLink to="/events" className={navLinkCls}>
+                  Event Planner
+                </NavLink>
                 <NavLink to="/bookings" className={navLinkCls}>
                   My Bookings
                 </NavLink>
@@ -242,6 +245,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                         {user.role === 'customer' && (
                           <>
                             <MenuLink to="/dashboard" icon={<LayoutDashboard className="h-3.5 w-3.5" />} label="Dashboard" onClick={() => setUserMenuOpen(false)} />
+                            <MenuLink to="/events" icon={<Sparkles className="h-3.5 w-3.5" />} label="Event Planner" onClick={() => setUserMenuOpen(false)} />
                             <MenuLink to="/bookings" icon={<CalendarCheck className="h-3.5 w-3.5" />} label="My Bookings" onClick={() => setUserMenuOpen(false)} />
                             <MenuLink to="/quotations" icon={<FileText className="h-3.5 w-3.5" />} label="Quotations" onClick={() => setUserMenuOpen(false)} />
                             <MenuLink to="/favorites" icon={<Heart className="h-3.5 w-3.5" />} label="Favorites" onClick={() => setUserMenuOpen(false)} />
