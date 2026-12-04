@@ -1,6 +1,6 @@
 # EventSphere Development Tasks & Roadmap
 
-This document tracks modular development tasks and their dependencies. Completed items reflect implemented and verified modules; future enhancements remain open for contributors.
+This document tracks modular development tasks and their dependencies. Completed items reflect implemented and verified modules; future enhancements remain open for genuine contributor implementation.
 
 ## Phase 1–2: Foundation & Data Model
 - [x] **T-01**: Project scaffolding (`backend/`, `frontend/`, `.env.example`, `.gitignore`) — *No dependencies*
@@ -22,9 +22,21 @@ This document tracks modular development tasks and their dependencies. Completed
 - [x] **T-11**: Admin dashboard analytics, vendor approvals, customer suspension, category CRUD, moderation audit log, and persistent platform settings — *Depends on T-05, T-10*
 - [x] **T-12**: Luxury Warm Ivory & Deep Burgundy UI across Landing, Explore, Categories, Vendor Detail, Compare, Customer/Vendor/Admin portals — *Depends on T-05..T-11*
 
-## Phase 10: Verification & Future Collaborative Enhancements
+## Phase 10–11: Real-Time, Exports, Optimization & Verification
 - [x] **T-13**: End-to-end Pytest suite (all 16 workflows) and Vitest + TypeScript build verification — *Depends on T-12*
 - [x] **T-14**: Real-time WebSocket push updates (`/api/ws`) for live notifications & instant messaging — *Depends on T-10*
 - [x] **T-15**: Itemized quotation and booking summary PDF export (`ReportLab` + UI download buttons) — *Depends on T-08, T-09*
-- [ ] **T-16**: Dedicated E2E Playwright browser test suite across mobile and desktop breakpoints *(Future enhancement)*
-- [ ] **T-17**: Multi-day event package calendar splitting across non-consecutive dates *(Future enhancement)*
+- [x] **T-16**: Route-level code splitting via `React.lazy` & `Suspense` — *Depends on T-12*
+- [x] **T-17**: RFC 5545 iCalendar (`.ics`) export for customer & vendor bookings — *Depends on T-08*
+- [x] **T-18**: Notification preference toggles, React `ErrorBoundary`, and luxury 404 `NotFoundPage` — *Depends on T-05, T-12*
+- [x] **T-19**: Vendor Individual Services CRUD UI (`per_event`/`per_day`/`per_plate`/`per_hour`) & public service offerings display — *Depends on T-07, T-12*
+- [x] **T-20**: Portfolio lightbox keyboard navigation (`Esc`, `←`, `→`) and gallery counter — *Depends on T-12*
+- [x] **T-21**: Admin simulated commission analytics & booking pipeline status breakdown — *Depends on T-11*
+- [x] **T-22**: Booking keyword search filters & vendor `max_capacity` guard on booking requests — *Depends on T-08*
+
+## Future Open Tasks for Collaborative Development
+- [ ] **T-23**: Dedicated E2E Playwright browser test suite across desktop, tablet, and mobile breakpoints
+- [ ] **T-24**: Multi-day event package calendar splitting across non-consecutive dates
+- [ ] **T-25**: Customer multi-vendor Event Budget & Checklist Planner workspace
+- [ ] **T-26**: Vendor portfolio image metadata editing & drag-and-drop display order management
+- [ ] **T-27**: GitHub Actions CI workflow (requires OAuth token with `workflow` scope)
