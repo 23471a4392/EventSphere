@@ -37,6 +37,7 @@ All authenticated routes accept `Authorization: Bearer <JWT>`.
 - `GET /api/bookings/my` *(Customer)* — List customer's bookings with optional `status` filter.
 - `GET /api/bookings/vendor` *(Vendor)* — List studio's booking requests.
 - `GET /api/bookings/export/csv` *(Authenticated)* — Download role-scoped bookings CSV.
+- `GET /api/bookings/{id}/pdf` *(Authenticated)* — Download luxury ReportLab Booking Summary PDF (owner/vendor/admin only).
 - `GET /api/bookings/{id}` — Inspect full booking details & status history.
 - `PATCH /api/bookings/{id}/status` *(Vendor/Admin)* — Transition status (`Confirmed`, `Rejected`, `In Progress`, `Completed`).
 - `POST /api/bookings/{id}/cancel` *(Customer/Admin)* — Cancel booking and release calendar date.
@@ -49,6 +50,10 @@ All authenticated routes accept `Authorization: Bearer <JWT>`.
 - `GET /api/quotations/vendor` *(Vendor)* — List studio's quotations.
 - `POST /api/quotations/{id}/send` *(Vendor)* — Send a draft quotation.
 - `POST /api/quotations/{id}/respond` *(Customer)* — Accept (selecting optional add-ons, confirming booking) or decline.
+- `GET /api/quotations/{id}/pdf` *(Authenticated)* — Download itemized ReportLab Quotation PDF (owner/vendor/admin only).
+
+## Real-Time WebSocket (`/api/ws`)
+- `WS /api/ws?token=<JWT>` — Authenticated real-time channel pushing `notification` and `chat_message` JSON events to active clients.
 
 ## Interactions (`/api/...`)
 - `GET /api/favorites`, `POST /api/favorites/{vendor_id}/toggle` *(Customer)*
