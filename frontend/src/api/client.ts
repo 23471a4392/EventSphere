@@ -89,13 +89,13 @@ class ApiClient {
     return this.request<T>(path, { method: 'DELETE' });
   }
 
-  async downloadCsv(path: string, filename: string): Promise<void> {
+  async downloadFile(path: string, filename: string): Promise<void> {
     const token = this.getToken();
     const res = await fetch(`${API_BASE}${path}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (!res.ok) {
-      throw new Error('Failed to export CSV.');
+      throw new Error('Failed to download file.');
     }
     const blob = await res.blob();
     const url = window.URL.createObjectURL(blob);
@@ -106,6 +106,10 @@ class ApiClient {
     a.click();
     a.remove();
     window.URL.revokeObjectURL(url);
+  }
+
+  async downloadCsv(path: string, filename: string): Promise<void> {
+    return this.downloadFile(path, filename);
   }
 }
 
