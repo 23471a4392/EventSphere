@@ -8,6 +8,7 @@ import {
   Heart,
   MessageSquare,
   Star,
+  Wallet,
 } from 'lucide-react';
 import { api, formatCurrency } from '../api/client';
 import { Booking, Quotation, VendorCard as VendorCardType } from '../types';
@@ -22,6 +23,13 @@ export function CustomerDashboardPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [quotations, setQuotations] = useState<Quotation[]>([]);
   const [recentlyViewed, setRecentlyViewed] = useState<VendorCardType[]>([]);
+  const [summary, setSummary] = useState<{
+    total_committed: number;
+    pending_value: number;
+    simulated_paid_count: number;
+    upcoming_events: number;
+    spend_by_event_type: Array<{ event_type: string; bookings_count: number; total_amount: number }>;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -29,11 +37,13 @@ export function CustomerDashboardPage() {
       api.get<Booking[]>('/bookings/my'),
       api.get<Quotation[]>('/quotations/my'),
       api.get<VendorCardType[]>('/vendors/recently-viewed'),
+      api.get<any>('/bookings/my/summary').catch(() => null),
     ])
-      .then(([b, q, rv]) => {
+      .then(([b, q, rv, sum]) => {
         setBookings(b);
         setQuotations(q);
         setRecentlyViewed(rv);
+        if (sum) setSummary(sum);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -196,6 +206,56 @@ export function CustomerDashboardPage() {
               </Link>
             </div>
           </div>
+
+          {summary && (
+            <div className="luxury-card rounded-xl p-5">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="font-display flex items-center gap-1.5 text-xl font-bold text-charcoal">
+                  <Wallet className="h-4 w-4 text-burgundy" /> Spending Insights
+                </h2>
+                <Link to="/events" className="text-[11px] font-semibold text-burgundy hover:underline">
+                  Budget Planner →
+                </Link>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 text-xs">
+                <div className="rounded-lg bg-ivory p-2.5">
+                  <span className="text-[10px] uppercase text-charcoal-400">Committed Spend</span>
+                  <p className="font-display text-lg font-bold text-burgundy">
+                    {formatCurrency(summary.total_committed)}
+                  </p>
+                </div>
+                <div className="rounded-lg bg-ivory p-2.5">
+                  <span className="text-[10px] uppercase text-charcoal-400">Pending Proposals</span>
+                  <p className="font-display text-lg font-bold text-charcoal">
+                    {formatCurrency(summary.pending_value)}
+                  </p>
+                </div>
+              </div>
+              {summary.spend_by_event_type.length > 0 && (
+                <div className="mt-3 space-y-2 border-t border-ivory-200 pt-3">
+                  {summary.spend_by_event_type.slice(0, 4).map((row) => {
+                    const maxSpend = Math.max(1, summary.spend_by_event_type[0].total_amount);
+                    return (
+                      <div key={row.event_type} className="space-y-1 text-[11px]">
+                        <div className="flex justify-between">
+                          <span className="font-medium text-charcoal">{row.event_type}</span>
+                          <span className="text-charcoal-500">
+                            {row.bookings_count} booking{row.bookings_count === 1 ? '' : 's'} • {formatCurrency(row.total_amount)}
+                          </span>
+                        </div>
+                        <div className="h-1.5 overflow-hidden rounded-full bg-ivory-200">
+                          <div
+                            className="h-full rounded-full bg-forest"
+                            style={{ width: `${Math.max(8, Math.round((row.total_amount / maxSpend) * 100))}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </section>
       </div>
 
