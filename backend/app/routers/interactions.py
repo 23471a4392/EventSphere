@@ -31,6 +31,7 @@ from app.schemas.schemas import (
     VendorCardOut,
 )
 from app.services.notifications import notify_user
+from app.services.ws_manager import ws_manager
 
 router = APIRouter(prefix="/api", tags=["Interactions"])
 
@@ -440,7 +441,7 @@ def send_message(
 
     db.commit()
     db.refresh(msg)
-    return MessageOut(
+    out = MessageOut(
         id=msg.id,
         conversation_id=msg.conversation_id,
         sender_id=msg.sender_id,
@@ -450,6 +451,14 @@ def send_message(
         is_read=msg.is_read,
         created_at=msg.created_at,
     )
+    ws_manager.dispatch(
+        recipient_id,
+        {
+            "event": "chat_message",
+            "data": out.model_dump(mode="json"),
+        },
+    )
+    return out
 
 
 # ---------- Notifications ----------

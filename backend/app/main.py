@@ -1,18 +1,22 @@
+import asyncio
 from contextlib import asynccontextmanager
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import Base, SessionLocal, engine, get_db
-from app.models.models import Booking, PlatformSetting, VendorCategory, VendorProfile
+from app.core.security import decode_token
+from app.models.models import Booking, PlatformSetting, User, VendorCategory, VendorProfile
 from app.routers import admin, auth, bookings, categories, interactions, quotations, vendors
 from app.services.seed import seed_database
+from app.services.ws_manager import ws_manager
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    ws_manager.set_loop(asyncio.get_running_loop())
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
@@ -63,3 +67,28 @@ def public_overview(db: Session = Depends(get_db)):
         "completed_celebrations": db.query(Booking).filter(Booking.status == "Completed").count(),
         "announcement_banner": banner.value if banner else None,
     }
+
+
+@app.websocket("/api/ws")
+async def websocket_endpoint(websocket: WebSocket, token: str = Query(...), db: Session = Depends(get_db)):
+    try:
+        payload = decode_token(token)
+        user_id = int(payload.get("sub", 0))
+    except Exception:
+        await websocket.close(code=4001)
+        return
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user or not user.is_active or user.is_suspended:
+        await websocket.close(code=4003)
+        return
+
+    await ws_manager.connect(user.id, websocket)
+    try:
+        await websocket.send_json({"event": "connected", "user_id": user.id})
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        ws_manager.disconnect(user.id, websocket)
+    except Exception:
+        ws_manager.disconnect(user.id, websocket)
