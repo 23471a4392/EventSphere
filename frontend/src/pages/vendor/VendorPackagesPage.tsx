@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Edit2, Package, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { Copy, Edit2, Package, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { api, formatCurrency } from '../../api/client';
 import { Service, ServicePackage, VendorDetail } from '../../types';
 import { ConfirmModal } from '../../components/ConfirmModal';
@@ -119,6 +119,28 @@ export function VendorPackagesPage() {
       load();
     } catch (err: any) {
       notify(err.message || 'Could not save package.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDuplicate = async (pkg: ServicePackage) => {
+    setSaving(true);
+    try {
+      await api.post('/vendors/me/packages', {
+        name: `${pkg.name} (Copy)`,
+        description: pkg.description || '',
+        price: Number(pkg.price),
+        duration_hours: pkg.duration_hours || null,
+        max_guests: pkg.max_guests || null,
+        deliverables: pkg.deliverables || [],
+        is_popular: false,
+        is_active: true,
+      });
+      notify(`Duplicated "${pkg.name}".`, 'success');
+      load();
+    } catch (err: any) {
+      notify(err.message || 'Could not duplicate package.', 'error');
     } finally {
       setSaving(false);
     }
@@ -254,7 +276,15 @@ export function VendorPackagesPage() {
                   ))}
                 </ul>
               </div>
-              <div className="mt-4 flex items-center justify-end gap-2 border-t border-ivory-200 pt-3">
+              <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-ivory-200 pt-3">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleDuplicate(pkg)}
+                  className="btn-secondary px-2.5 py-1 text-xs"
+                >
+                  <Copy className="h-3 w-3" /> Duplicate
+                </button>
                 <button type="button" onClick={() => openEdit(pkg)} className="btn-secondary px-2.5 py-1 text-xs">
                   <Edit2 className="h-3 w-3" /> Edit
                 </button>

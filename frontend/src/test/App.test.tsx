@@ -16,6 +16,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary';
 import { EventPlannerPage } from '../pages/EventPlannerPage';
 import { HelpCenterPage } from '../pages/HelpCenterPage';
 import { ExploreVendorsPage } from '../pages/ExploreVendorsPage';
+import { VendorPackagesPage } from '../pages/vendor/VendorPackagesPage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -372,5 +373,74 @@ describe('EventSphere UI Components', () => {
 
     expect(screen.getByRole('button', { name: 'Royal Udaipur' })).toBeInTheDocument();
     expect(localStorage.getItem('eventsphere_saved_filters')).toContain('Royal Udaipur');
+  });
+
+  it('duplicates a vendor service package in VendorPackagesPage', async () => {
+    const fetchMock = vi.fn().mockImplementation((url: string, opts?: RequestInit) => {
+      if (url.includes('/vendors/me/packages') && opts?.method === 'POST') {
+        return Promise.resolve({
+          ok: true,
+          status: 201,
+          json: async () => ({ id: 99, name: 'Heritage Gold (Copy)' }),
+        });
+      }
+      if (url.includes('/vendors/me/profile')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 1,
+            business_name: 'Atelier Lumiere',
+            categories: [],
+            services: [],
+            packages: [
+              {
+                id: 5,
+                vendor_id: 1,
+                name: 'Heritage Gold',
+                description: 'Two-day royal wedding film & photography',
+                price: 150000,
+                duration_hours: 16,
+                deliverables: ['Candid gallery', 'Editorial film'],
+                max_guests: 400,
+                is_popular: true,
+                is_active: true,
+              },
+            ],
+            portfolio_images: [],
+            availability: [],
+            reviews: [],
+          }),
+        });
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <VendorPackagesPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Heritage Gold')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Duplicate/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/vendors/me/packages'),
+        expect.objectContaining({
+          method: 'POST',
+          body: expect.stringContaining('Heritage Gold (Copy)'),
+        })
+      );
+    });
   });
 });
