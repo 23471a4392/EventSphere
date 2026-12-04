@@ -29,6 +29,7 @@ from app.schemas.schemas import (
 )
 from app.services.notifications import notify_user
 from app.services.pdf_export import generate_booking_pdf
+from app.services.ics_export import generate_booking_ics
 
 router = APIRouter(prefix="/api/bookings", tags=["Bookings"])
 
@@ -421,6 +422,35 @@ def export_booking_pdf(
     )
 
 
+@router.get("/{booking_id}/ics")
+def export_booking_ics(
+    booking_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    b = (
+        db.query(Booking)
+        .options(joinedload(Booking.customer), joinedload(Booking.vendor))
+        .filter(Booking.id == booking_id)
+        .first()
+    )
+    if not b:
+        raise HTTPException(status_code=404, detail="Booking not found.")
+    if current_user.role == "customer" and b.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied.")
+    if current_user.role == "vendor":
+        vp = db.query(VendorProfile).filter(VendorProfile.user_id == current_user.id).first()
+        if not vp or b.vendor_id != vp.id:
+            raise HTTPException(status_code=403, detail="Access denied.")
+
+    ics_content = generate_booking_ics(b)
+    return Response(
+        content=ics_content,
+        media_type="text/calendar; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename={b.booking_code}.ics"},
+    )
+
+
 @router.post("/{booking_id}/cancel", response_model=BookingOut)
 def cancel_booking(
     booking_id: int,
@@ -515,6 +545,35 @@ def export_booking_pdf(
     )
 
 
+@router.get("/{booking_id}/ics")
+def export_booking_ics(
+    booking_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    b = (
+        db.query(Booking)
+        .options(joinedload(Booking.customer), joinedload(Booking.vendor))
+        .filter(Booking.id == booking_id)
+        .first()
+    )
+    if not b:
+        raise HTTPException(status_code=404, detail="Booking not found.")
+    if current_user.role == "customer" and b.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied.")
+    if current_user.role == "vendor":
+        vp = db.query(VendorProfile).filter(VendorProfile.user_id == current_user.id).first()
+        if not vp or b.vendor_id != vp.id:
+            raise HTTPException(status_code=403, detail="Access denied.")
+
+    ics_content = generate_booking_ics(b)
+    return Response(
+        content=ics_content,
+        media_type="text/calendar; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename={b.booking_code}.ics"},
+    )
+
+
 @router.post("/{booking_id}/simulate-payment", response_model=BookingOut)
 def simulate_booking_payment(
     booking_id: int,
@@ -584,4 +643,33 @@ def export_booking_pdf(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={"Content-Disposition": f"attachment; filename={b.booking_code}.pdf"},
+    )
+
+
+@router.get("/{booking_id}/ics")
+def export_booking_ics(
+    booking_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    b = (
+        db.query(Booking)
+        .options(joinedload(Booking.customer), joinedload(Booking.vendor))
+        .filter(Booking.id == booking_id)
+        .first()
+    )
+    if not b:
+        raise HTTPException(status_code=404, detail="Booking not found.")
+    if current_user.role == "customer" and b.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied.")
+    if current_user.role == "vendor":
+        vp = db.query(VendorProfile).filter(VendorProfile.user_id == current_user.id).first()
+        if not vp or b.vendor_id != vp.id:
+            raise HTTPException(status_code=403, detail="Access denied.")
+
+    ics_content = generate_booking_ics(b)
+    return Response(
+        content=ics_content,
+        media_type="text/calendar; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename={b.booking_code}.ics"},
     )
