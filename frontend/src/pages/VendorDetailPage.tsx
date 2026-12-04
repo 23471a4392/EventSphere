@@ -355,6 +355,27 @@ export function VendorDetailPage() {
             )}
           </section>
 
+          {/* Individual Services */}
+          {vendor.services.length > 0 && (
+            <section className="luxury-card rounded-xl p-5">
+              <h2 className="font-display mb-3 text-2xl font-bold text-charcoal">Individual Service Offerings</h2>
+              <div className="divide-y divide-ivory-200">
+                {vendor.services.map((svc) => (
+                  <div key={svc.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
+                    <div>
+                      <p className="font-semibold text-charcoal">{svc.name}</p>
+                      {svc.description && <p className="text-charcoal-500">{svc.description}</p>}
+                    </div>
+                    <div className="text-right">
+                      <span className="font-bold text-burgundy">{formatCurrency(svc.base_price)}</span>
+                      <span className="ml-1 text-[11px] text-charcoal-400">({svc.price_unit.replace('_', ' ')})</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Portfolio Gallery */}
           <section>
             <h2 className="font-display mb-3 text-2xl font-bold text-charcoal">Portfolio Gallery</h2>
