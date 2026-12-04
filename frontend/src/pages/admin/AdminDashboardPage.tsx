@@ -36,10 +36,13 @@ export function AdminDashboardPage() {
       total_bookings: number;
       booking_conversion_rate: number;
       platform_revenue_simulation: number;
+      commission_rate_pct: number;
+      simulated_commission_revenue: number;
       open_reports: number;
     };
     popular_categories: Array<{ name: string; vendors: number }>;
     booking_trends: Array<{ month: string; bookings: number; revenue: number }>;
+    booking_status_breakdown: Array<{ status: string; count: number }>;
     recent_registrations: UserSummary[];
   } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -59,7 +62,7 @@ export function AdminDashboardPage() {
     );
   }
 
-  const { stats, popular_categories, booking_trends, recent_registrations } = data;
+  const { stats, popular_categories, booking_trends, booking_status_breakdown, recent_registrations } = data;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
@@ -91,7 +94,12 @@ export function AdminDashboardPage() {
         <AdminKpi label="Total Users" value={String(stats.total_users)} sub={`${stats.total_customers} customers`} icon={<Users className="h-4 w-4 text-burgundy" />} />
         <AdminKpi label="Active Vendors" value={String(stats.active_vendors)} sub={`${stats.pending_vendor_approvals} pending`} icon={<Store className="h-4 w-4 text-forest" />} />
         <AdminKpi label="Total Bookings" value={String(stats.total_bookings)} sub={`${stats.booking_conversion_rate}% conversion rate`} icon={<CalendarCheck className="h-4 w-4 text-gold-600" />} />
-        <AdminKpi label="Revenue Simulation" value={formatCurrency(stats.platform_revenue_simulation)} sub="Confirmed & completed" icon={<DollarSign className="h-4 w-4 text-burgundy" />} />
+        <AdminKpi
+          label="Revenue Simulation"
+          value={formatCurrency(stats.platform_revenue_simulation)}
+          sub={`Est. fee (${stats.commission_rate_pct}%): ${formatCurrency(stats.simulated_commission_revenue)}`}
+          icon={<DollarSign className="h-4 w-4 text-burgundy" />}
+        />
       </div>
 
       {/* Navigation Shortcuts */}
@@ -138,6 +146,19 @@ export function AdminDashboardPage() {
               </BarChart>
             </ResponsiveContainer>
           </div>
+        </div>
+      </div>
+
+      {/* Booking Status Breakdown */}
+      <div className="luxury-card mt-6 rounded-2xl p-5">
+        <h2 className="font-display mb-3 text-2xl font-bold text-charcoal">Booking Pipeline Breakdown</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+          {(booking_status_breakdown || []).map((row) => (
+            <div key={row.status} className="rounded-xl border border-ivory-200 bg-ivory p-3 text-center">
+              <p className="font-display text-2xl font-bold text-burgundy">{row.count}</p>
+              <p className="mt-0.5 text-[11px] font-medium text-charcoal-600">{row.status}</p>
+            </div>
+          ))}
         </div>
       </div>
 

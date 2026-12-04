@@ -84,6 +84,13 @@ def test_admin_categories_settings_and_moderation(client: TestClient):
     settings_list = client.get("/api/admin/settings", headers=adm).json()
     assert any(s["key"] == "default_tax_rate" and s["value"] == "12.0" for s in settings_list)
 
+    # Verify dashboard exposes commission simulation & booking status breakdown
+    dash = client.get("/api/admin/dashboard", headers=adm)
+    assert dash.status_code == 200
+    d_json = dash.json()
+    assert "simulated_commission_revenue" in d_json["stats"]
+    assert len(d_json["booking_status_breakdown"]) >= 1
+
     # Report review & resolve hiding it
     vend = client.get("/api/vendors/1").json()
     assert len(vend["reviews"]) >= 1
