@@ -2,7 +2,13 @@
 
 ## 1. Automated Backend Integration Suite (Pytest)
 
-Located at `backend/tests/test_workflows.py`. Uses an isolated in-memory SQLite database with seeded data and tests all 16 core workflows end-to-end:
+Located across `backend/tests/`:
+- `test_workflows.py`: End-to-end coverage of all 16 core marketplace workflows on an isolated in-memory SQLite database.
+- `test_pdf_export.py`: Quotation & booking summary PDF generation and ownership access-control verification.
+- `test_websocket.py`: JWT WebSocket rejection on invalid tokens and live `notification` + `chat_message` push delivery.
+- `test_admin_and_availability.py`: Admin category CRUD, platform settings persistence, moderation audit log, availability date-range blocking, upload type validation, and CSV exports.
+
+All 16 core workflows covered in `test_workflows.py`:
 1. Customer registration & login
 2. Vendor registration
 3. Admin vendor approval

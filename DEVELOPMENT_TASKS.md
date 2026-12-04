@@ -24,6 +24,7 @@ This document tracks modular development tasks and their dependencies. Completed
 
 ## Phase 10: Verification & Future Collaborative Enhancements
 - [x] **T-13**: End-to-end Pytest suite (all 16 workflows) and Vitest + TypeScript build verification — *Depends on T-12*
-- [ ] **T-14**: Real-time WebSocket push updates for messaging & notifications *(Future enhancement — currently uses REST refresh on action/navigation)*
-- [ ] **T-15**: Multi-day event package calendar splitting & itemized invoice PDF export *(Future enhancement)*
+- [x] **T-14**: Real-time WebSocket push updates (`/api/ws`) for live notifications & instant messaging — *Depends on T-10*
+- [x] **T-15**: Itemized quotation and booking summary PDF export (`ReportLab` + UI download buttons) — *Depends on T-08, T-09*
 - [ ] **T-16**: Dedicated E2E Playwright browser test suite across mobile and desktop breakpoints *(Future enhancement)*
+- [ ] **T-17**: Multi-day event package calendar splitting across non-consecutive dates *(Future enhancement)*
