@@ -38,6 +38,7 @@ All authenticated routes accept `Authorization: Bearer <JWT>`.
 - `GET /api/bookings/vendor` *(Vendor)* — List studio's booking requests.
 - `GET /api/bookings/export/csv` *(Authenticated)* — Download role-scoped bookings CSV.
 - `GET /api/bookings/{id}/pdf` *(Authenticated)* — Download luxury ReportLab Booking Summary PDF (owner/vendor/admin only).
+- `GET /api/bookings/{id}/ics` *(Authenticated)* — Download RFC 5545 iCalendar (`.ics`) event file (owner/vendor/admin only).
 - `GET /api/bookings/{id}` — Inspect full booking details & status history.
 - `PATCH /api/bookings/{id}/status` *(Vendor/Admin)* — Transition status (`Confirmed`, `Rejected`, `In Progress`, `Completed`).
 - `POST /api/bookings/{id}/cancel` *(Customer/Admin)* — Cancel booking and release calendar date.
@@ -63,7 +64,7 @@ All authenticated routes accept `Authorization: Bearer <JWT>`.
 - `POST /api/reports`
 
 ## Admin (`/api/admin`)
-- `GET /api/admin/dashboard` — Platform KPIs, category distribution, booking trends, recent users.
+- `GET /api/admin/dashboard` — Platform KPIs, commission fee simulation, booking status pipeline breakdown, category distribution, booking trends, recent users.
 - `GET /api/admin/vendors`, `PATCH /api/admin/vendors/{id}/approval`
 - `GET /api/admin/customers`, `PATCH /api/admin/users/{id}/suspend`
 - `POST /api/admin/categories`, `PUT /api/admin/categories/{id}`, `DELETE /api/admin/categories/{id}`

@@ -5,8 +5,9 @@
 Located across `backend/tests/`:
 - `test_workflows.py`: End-to-end coverage of all 16 core marketplace workflows on an isolated in-memory SQLite database.
 - `test_pdf_export.py`: Quotation & booking summary PDF generation and ownership access-control verification.
+- `test_ics_export.py`: Booking iCalendar (`.ics`) generation and ownership access-control verification.
 - `test_websocket.py`: JWT WebSocket rejection on invalid tokens and live `notification` + `chat_message` push delivery.
-- `test_admin_and_availability.py`: Admin category CRUD, platform settings persistence, moderation audit log, availability date-range blocking, upload type validation, and CSV exports.
+- `test_admin_and_availability.py`: Admin category CRUD, platform settings persistence, commission/status analytics, moderation audit log, availability date-range blocking, guest capacity guard, upload type validation, and CSV exports.
 
 All 16 core workflows covered in `test_workflows.py`:
 1. Customer registration & login
