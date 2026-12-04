@@ -288,6 +288,11 @@ class BookingCancelRequest(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
 
 
+class BookingRescheduleRequest(BaseModel):
+    new_event_date: date
+    reason: Optional[str] = Field(default=None, max_length=400)
+
+
 class BookingPaymentSimRequest(BaseModel):
     payment_type: str = Field(pattern="^(deposit_simulated|paid_simulated)$")
 
