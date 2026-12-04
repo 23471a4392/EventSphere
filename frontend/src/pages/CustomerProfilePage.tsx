@@ -1,8 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { KeyRound, Save, User } from 'lucide-react';
+import { Bell, KeyRound, Save, User } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useMarketplace } from '../context/MarketplaceContext';
+
+const PREF_LABELS: Array<{ key: string; label: string; desc: string }> = [
+  { key: 'booking_updates', label: 'Booking Status Updates', desc: 'Confirmations, rejections, and milestone progress' },
+  { key: 'quotation_alerts', label: 'Quotation Alerts', desc: 'New proposals and expiry reminders' },
+  { key: 'messages', label: 'Direct Messages', desc: 'Replies from vendor studios' },
+  { key: 'promotions', label: 'Seasonal Curations', desc: 'Featured venue & seasonal highlights' },
+];
 
 export function CustomerProfilePage() {
   const { user, customerProfile, refreshMe } = useAuth();
@@ -14,6 +21,12 @@ export function CustomerProfilePage() {
   const [stateName, setStateName] = useState('');
   const [defaultBudget, setDefaultBudget] = useState('');
   const [bio, setBio] = useState('');
+  const [notifPrefs, setNotifPrefs] = useState<Record<string, boolean>>({
+    booking_updates: true,
+    quotation_alerts: true,
+    messages: true,
+    promotions: false,
+  });
   const [saving, setSaving] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -30,8 +43,15 @@ export function CustomerProfilePage() {
       setStateName(customerProfile.state || '');
       setDefaultBudget(customerProfile.default_budget ? String(customerProfile.default_budget) : '');
       setBio(customerProfile.bio || '');
+      if (customerProfile.notification_preferences) {
+        setNotifPrefs((prev) => ({ ...prev, ...customerProfile.notification_preferences }));
+      }
     }
   }, [user, customerProfile]);
+
+  const togglePref = (key: string) => {
+    setNotifPrefs((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,9 +64,10 @@ export function CustomerProfilePage() {
         state: stateName,
         default_budget: defaultBudget ? Number(defaultBudget) : null,
         bio,
+        notification_preferences: notifPrefs,
       });
       await refreshMe();
-      notify('Profile preferences saved.', 'success');
+      notify('Profile & notification preferences saved.', 'success');
     } catch (err: any) {
       notify(err.message || 'Could not update profile.', 'error');
     } finally {
@@ -122,8 +143,35 @@ export function CustomerProfilePage() {
             <label className="mb-1 block text-xs font-medium">Event Preferences / Bio</label>
             <textarea rows={3} value={bio} onChange={(e) => setBio(e.target.value)} className="luxury-input" />
           </div>
+
+          <div className="border-t border-ivory-200 pt-4">
+            <div className="mb-2.5 flex items-center gap-2">
+              <Bell className="h-4 w-4 text-burgundy" />
+              <h3 className="font-display text-lg font-bold text-charcoal">Notification Preferences</h3>
+            </div>
+            <div className="space-y-2">
+              {PREF_LABELS.map((item) => (
+                <label
+                  key={item.key}
+                  className="flex cursor-pointer items-start justify-between gap-3 rounded-lg border border-ivory-200 bg-ivory p-2.5 text-xs"
+                >
+                  <div>
+                    <span className="font-semibold text-charcoal">{item.label}</span>
+                    <p className="text-[11px] text-charcoal-500">{item.desc}</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(notifPrefs[item.key])}
+                    onChange={() => togglePref(item.key)}
+                    className="mt-0.5 h-4 w-4 accent-burgundy"
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
+
           <button type="submit" disabled={saving} className="btn-primary">
-            <Save className="h-4 w-4" /> {saving ? 'Saving...' : 'Save Profile'}
+            <Save className="h-4 w-4" /> {saving ? 'Saving...' : 'Save Profile & Preferences'}
           </button>
         </form>
 

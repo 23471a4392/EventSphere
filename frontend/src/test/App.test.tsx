@@ -11,6 +11,8 @@ import { MarketplaceProvider } from '../context/MarketplaceContext';
 import { LoginPage } from '../pages/AuthPages';
 import { ComparePage } from '../pages/ComparePage';
 import { QuotationsPage } from '../pages/QuotationsPage';
+import { NotFoundPage } from '../pages/NotFoundPage';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 
 describe('EventSphere UI Components', () => {
   beforeEach(() => {
@@ -209,5 +211,27 @@ describe('EventSphere UI Components', () => {
       expect(screen.getByText('Royal Udaipur Proposal')).toBeInTheDocument();
       expect(screen.getByText('PDF')).toBeInTheDocument();
     });
+  });
+
+  it('renders NotFoundPage and catches runtime errors in ErrorBoundary', () => {
+    render(
+      <MemoryRouter>
+        <NotFoundPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByText('Page Not Found')).toBeInTheDocument();
+
+    const Broken = () => {
+      throw new Error('Test crash');
+    };
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <ErrorBoundary>
+        <Broken />
+      </ErrorBoundary>
+    );
+    expect(screen.getByText('Something Went Wrong')).toBeInTheDocument();
+    expect(screen.getByText('Test crash')).toBeInTheDocument();
+    spy.mockRestore();
   });
 });
