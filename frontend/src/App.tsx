@@ -22,6 +22,9 @@ const VendorDetailPage = lazy(() =>
 const ComparePage = lazy(() =>
   import('./pages/ComparePage').then((m) => ({ default: m.ComparePage }))
 );
+const HelpCenterPage = lazy(() =>
+  import('./pages/HelpCenterPage').then((m) => ({ default: m.HelpCenterPage }))
+);
 const BookingRequestPage = lazy(() =>
   import('./pages/BookingRequestPage').then((m) => ({ default: m.BookingRequestPage }))
 );
@@ -128,6 +131,7 @@ export function AppRoutes() {
           <Route path="/categories/:slug" element={<ExploreVendorsPage />} />
           <Route path="/vendors/:id" element={<VendorDetailPage />} />
           <Route path="/compare" element={<ComparePage />} />
+          <Route path="/help" element={<HelpCenterPage />} />
 
           {/* Customer Protected Routes */}
           <Route

@@ -152,6 +152,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 )}
               </span>
             </NavLink>
+            <NavLink to="/help" className={navLinkCls}>
+              Concierge FAQ
+            </NavLink>
 
             {user?.role === 'customer' && (
               <>
@@ -461,6 +464,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <li><Link to="/categories" className="hover:text-gold">15 Service Categories</Link></li>
               <li><Link to="/compare" className="hover:text-gold">Vendor Comparison</Link></li>
               <li><Link to="/vendors?verified_only=true" className="hover:text-gold">Verified Studios</Link></li>
+              <li><Link to="/help" className="hover:text-gold">Concierge FAQ & Help</Link></li>
             </ul>
           </div>
           <div>
