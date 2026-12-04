@@ -9,7 +9,7 @@ from app.core.config import settings
 from app.core.database import Base, SessionLocal, engine, get_db
 from app.core.security import decode_token
 from app.models.models import Booking, PlatformSetting, User, VendorCategory, VendorProfile
-from app.routers import admin, auth, bookings, categories, interactions, quotations, vendors
+from app.routers import admin, auth, bookings, categories, events, interactions, quotations, vendors
 from app.services.seed import seed_database
 from app.services.ws_manager import ws_manager
 
@@ -50,6 +50,7 @@ app.include_router(bookings.router)
 app.include_router(quotations.router)
 app.include_router(interactions.router)
 app.include_router(admin.router)
+app.include_router(events.router)
 
 
 @app.get("/api/health")

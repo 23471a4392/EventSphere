@@ -10,6 +10,8 @@ from app.models.models import (
     BookingItem,
     Conversation,
     CustomerProfile,
+    EventChecklistItem,
+    EventPlan,
     Favorite,
     Message,
     Notification,
@@ -928,5 +930,25 @@ def seed_database(db: Session) -> None:
             status="open",
         )
     )
+
+    # 12. Sample Event Plan & Checklist for Customer 1
+    sample_plan = EventPlan(
+        customer_id=customer1.id,
+        title="Ananya & Kabir's Udaipur Royal Wedding",
+        event_type="Royal Wedding",
+        event_date=today + timedelta(days=38),
+        city="Udaipur",
+        venue_name="Rajwada Courtyard & Estates",
+        guest_count=350,
+        total_budget=1500000,
+        notes="Three-day celebration including Mehendi, Sangeet, and Courtyard Phere.",
+    )
+    db.add(sample_plan)
+    db.flush()
+    db.add_all([
+        EventChecklistItem(event_plan_id=sample_plan.id, title="Lock Wedding Decor & Mandap Studio", category_label="Wedding Decorations", allocated_budget=340000, due_date=today + timedelta(days=10), is_completed=True),
+        EventChecklistItem(event_plan_id=sample_plan.id, title="Finalize Reception Banquet Menu Tasting", category_label="Catering Services", allocated_budget=413000, due_date=today + timedelta(days=15), is_completed=False),
+        EventChecklistItem(event_plan_id=sample_plan.id, title="Book Bridal Couture Makeup Trial", category_label="Makeup Artists", allocated_budget=100300, due_date=today + timedelta(days=20), is_completed=False),
+    ])
 
     db.commit()

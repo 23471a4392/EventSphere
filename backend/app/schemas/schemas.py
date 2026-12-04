@@ -515,3 +515,50 @@ class UserSuspendIn(BaseModel):
 
 class PlatformSettingsUpdate(BaseModel):
     settings: Dict[str, str]
+
+
+# ---------- Event Planner ----------
+class EventChecklistItemIn(BaseModel):
+    title: str = Field(min_length=2, max_length=200)
+    category_label: Optional[str] = Field(default=None, max_length=100)
+    allocated_budget: float = Field(default=0.0, ge=0)
+    due_date: Optional[date] = None
+
+
+class EventChecklistItemOut(ORMModel):
+    id: int
+    event_plan_id: int
+    title: str
+    category_label: Optional[str] = None
+    allocated_budget: float
+    due_date: Optional[date] = None
+    is_completed: bool
+    created_at: datetime
+
+
+class EventPlanIn(BaseModel):
+    title: str = Field(min_length=2, max_length=180)
+    event_type: str = Field(min_length=2, max_length=100)
+    event_date: Optional[date] = None
+    city: Optional[str] = Field(default=None, max_length=100)
+    venue_name: Optional[str] = Field(default=None, max_length=200)
+    guest_count: int = Field(default=150, ge=1, le=20000)
+    total_budget: float = Field(default=0.0, ge=0)
+    notes: Optional[str] = None
+
+
+class EventPlanOut(ORMModel):
+    id: int
+    customer_id: int
+    title: str
+    event_type: str
+    event_date: Optional[date] = None
+    city: Optional[str] = None
+    venue_name: Optional[str] = None
+    guest_count: int
+    total_budget: float
+    allocated_total: float = 0.0
+    notes: Optional[str] = None
+    checklist_items: List[EventChecklistItemOut] = []
+    created_at: datetime
+    updated_at: datetime
