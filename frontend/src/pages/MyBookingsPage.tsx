@@ -5,6 +5,7 @@ import {
   CreditCard,
   Download,
   History,
+  Search,
   Star,
   X,
   XCircle,
@@ -22,6 +23,7 @@ export function MyBookingsPage() {
   const { notify } = useMarketplace();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [statusFilter, setStatusFilter] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
 
   const [detailBooking, setDetailBooking] = useState<Booking | null>(null);
@@ -126,44 +128,73 @@ export function MyBookingsPage() {
         </button>
       </div>
 
-      {/* Tabs */}
-      <div className="mb-5 flex flex-wrap gap-2">
-        {STATUS_TABS.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => setStatusFilter(tab)}
-            className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-              statusFilter === tab
-                ? 'border-burgundy bg-burgundy text-ivory-50'
-                : 'border-[#dfd2be] bg-ivory-50 text-charcoal-600 hover:border-burgundy/40'
-            }`}
-          >
-            {tab}
-          </button>
-        ))}
-      </div>
-
-      {loading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-28 animate-pulse rounded-xl bg-ivory-200" />
+      {/* Tabs & Search */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {STATUS_TABS.map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setStatusFilter(tab)}
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                statusFilter === tab
+                  ? 'border-burgundy bg-burgundy text-ivory-50'
+                  : 'border-[#dfd2be] bg-ivory-50 text-charcoal-600 hover:border-burgundy/40'
+              }`}
+            >
+              {tab}
+            </button>
           ))}
         </div>
-      ) : bookings.length === 0 ? (
-        <EmptyState
-          icon={<CalendarCheck className="h-5 w-5" />}
-          title="No bookings in this view"
-          description="Explore verified event studios to request a booking or custom quotation."
-          action={
-            <Link to="/vendors" className="btn-primary text-xs">
-              Explore Studios
-            </Link>
-          }
-        />
-      ) : (
-        <div className="space-y-4">
-          {bookings.map((b) => (
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-charcoal-400" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search code, vendor, venue..."
+            className="luxury-input pl-8 text-xs"
+          />
+        </div>
+      </div>
+
+      {(() => {
+        const filteredBookings = bookings.filter((b) => {
+          const term = searchQuery.trim().toLowerCase();
+          if (!term) return true;
+          return (
+            b.booking_code.toLowerCase().includes(term) ||
+            b.vendor_name.toLowerCase().includes(term) ||
+            b.event_type.toLowerCase().includes(term) ||
+            b.event_location.toLowerCase().includes(term)
+          );
+        });
+        if (loading) {
+          return (
+            <div className="space-y-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="h-28 animate-pulse rounded-xl bg-ivory-200" />
+              ))}
+            </div>
+          );
+        }
+        if (filteredBookings.length === 0) {
+          return (
+            <EmptyState
+              icon={<CalendarCheck className="h-5 w-5" />}
+              title="No bookings in this view"
+              description="Explore verified event studios to request a booking or custom quotation."
+              action={
+                <Link to="/vendors" className="btn-primary text-xs">
+                  Explore Studios
+                </Link>
+              }
+            />
+          );
+        }
+        return (
+          <div className="space-y-4">
+            {filteredBookings.map((b) => (
             <div key={b.id} className="luxury-card rounded-xl p-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="space-y-1">
@@ -249,9 +280,10 @@ export function MyBookingsPage() {
                 </div>
               </div>
             </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        );
+      })()}
 
       {/* Detail & Demo Payment Simulation Modal */}
       {detailBooking && (

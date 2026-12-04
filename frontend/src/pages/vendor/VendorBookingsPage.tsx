@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarCheck, Check, Download, FileText, Mail, Phone, X, XCircle } from 'lucide-react';
+import { CalendarCheck, Check, Download, FileText, Mail, Phone, Search, X, XCircle } from 'lucide-react';
 import { api, formatCurrency } from '../../api/client';
 import { Booking } from '../../types';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -13,6 +13,7 @@ export function VendorBookingsPage() {
   const { notify } = useMarketplace();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [statusFilter, setStatusFilter] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
 
   const [rejectTarget, setRejectTarget] = useState<Booking | null>(null);
@@ -70,38 +71,67 @@ export function VendorBookingsPage() {
         </button>
       </div>
 
-      <div className="mb-5 flex flex-wrap gap-1.5">
-        {TABS.map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setStatusFilter(t)}
-            className={`rounded-full border px-3 py-1 text-xs font-medium ${
-              statusFilter === t
-                ? 'border-burgundy bg-burgundy text-ivory-50'
-                : 'border-[#dfd2be] bg-ivory-50 text-charcoal-600'
-            }`}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-
-      {loading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-32 animate-pulse rounded-xl bg-ivory-200" />
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-1.5">
+          {TABS.map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setStatusFilter(t)}
+              className={`rounded-full border px-3 py-1 text-xs font-medium ${
+                statusFilter === t
+                  ? 'border-burgundy bg-burgundy text-ivory-50'
+                  : 'border-[#dfd2be] bg-ivory-50 text-charcoal-600'
+              }`}
+            >
+              {t}
+            </button>
           ))}
         </div>
-      ) : bookings.length === 0 ? (
-        <EmptyState
-          icon={<CalendarCheck className="h-5 w-5" />}
-          title="No bookings found"
-          description="Incoming customer booking requests matching this status filter will appear here."
-        />
-      ) : (
-        <div className="space-y-4">
-          {bookings.map((b) => (
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-charcoal-400" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search code, client, venue..."
+            className="luxury-input pl-8 text-xs"
+          />
+        </div>
+      </div>
+
+      {(() => {
+        const filteredBookings = bookings.filter((b) => {
+          const term = searchQuery.trim().toLowerCase();
+          if (!term) return true;
+          return (
+            b.booking_code.toLowerCase().includes(term) ||
+            b.customer_name.toLowerCase().includes(term) ||
+            b.event_type.toLowerCase().includes(term) ||
+            b.event_location.toLowerCase().includes(term)
+          );
+        });
+        if (loading) {
+          return (
+            <div className="space-y-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="h-32 animate-pulse rounded-xl bg-ivory-200" />
+              ))}
+            </div>
+          );
+        }
+        if (filteredBookings.length === 0) {
+          return (
+            <EmptyState
+              icon={<CalendarCheck className="h-5 w-5" />}
+              title="No bookings found"
+              description="Incoming customer booking requests matching this filter will appear here."
+            />
+          );
+        }
+        return (
+          <div className="space-y-4">
+            {filteredBookings.map((b) => (
             <div key={b.id} className="luxury-card rounded-xl p-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="space-y-1">
@@ -207,9 +237,10 @@ export function VendorBookingsPage() {
                 </span>
               </div>
             </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        );
+      })()}
 
       {/* Reject Reason Modal */}
       {rejectTarget && (

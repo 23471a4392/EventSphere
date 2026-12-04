@@ -143,6 +143,22 @@ def test_availability_range_upload_validation_and_csv_exports(client: TestClient
     )
     assert bk.status_code == 409
 
+    # Booking exceeding studio max capacity must return 400
+    cap_bk = client.post(
+        "/api/bookings",
+        headers=cust,
+        json={
+            "vendor_id": 1,
+            "event_type": "Wedding",
+            "event_date": (start + timedelta(days=15)).isoformat(),
+            "event_location": "Udaipur",
+            "guest_count": 5000,
+            "budget": 90000,
+        },
+    )
+    assert cap_bk.status_code == 400
+    assert "maximum capacity" in cap_bk.json()["detail"].lower()
+
     # Reject non-image file upload
     bad_upload = client.post(
         "/api/vendors/me/portfolio",
