@@ -13,6 +13,45 @@
   --es-border: #e4d8c8;
 }
 
+html[data-theme='evening'] {
+  --es-ivory: #1b1716;
+  --es-charcoal: #f4ece0;
+  --es-surface: #251f1e;
+  --es-border: #3d3330;
+}
+
+html[data-theme='evening'] .luxury-card {
+  background-color: var(--es-surface);
+  border-color: var(--es-border);
+  color: var(--es-charcoal);
+}
+
+html[data-theme='evening'] header {
+  background-color: rgba(31, 26, 25, 0.94);
+  border-color: var(--es-border);
+}
+
+html[data-theme='evening'] .luxury-input {
+  background-color: #2c2523;
+  border-color: #463b37;
+  color: #f4ece0;
+}
+
+html[data-theme='evening'] .btn-secondary {
+  background-color: #2c2523;
+  color: #f4ece0;
+}
+
+html[data-theme='evening'] .text-charcoal {
+  color: #f4ece0;
+}
+
+html[data-theme='evening'] .text-charcoal-600,
+html[data-theme='evening'] .text-charcoal-500,
+html[data-theme='evening'] .text-charcoal-700 {
+  color: #d6c8b6;
+}
+
 @layer base {
   body {
     background-color: var(--es-ivory);

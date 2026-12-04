@@ -18,6 +18,7 @@ import { HelpCenterPage } from '../pages/HelpCenterPage';
 import { ExploreVendorsPage } from '../pages/ExploreVendorsPage';
 import { VendorPackagesPage } from '../pages/vendor/VendorPackagesPage';
 import { MyBookingsPage } from '../pages/MyBookingsPage';
+import { Layout } from '../components/Layout';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -514,5 +515,24 @@ describe('EventSphere UI Components', () => {
       expect(screen.getByText('Invoice • ES-2026-8888')).toBeInTheDocument();
       expect(screen.getByText('Royal Heritage Two-Day Coverage')).toBeInTheDocument();
     });
+  });
+
+  it('toggles between Warm Ivory and Evening Charcoal theme in Layout', async () => {
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <Layout>
+              <div>Inner Content</div>
+            </Layout>
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(document.documentElement.getAttribute('data-theme')).toBe('ivory');
+    fireEvent.click(screen.getByLabelText('Switch to Evening Charcoal theme'));
+    expect(document.documentElement.getAttribute('data-theme')).toBe('evening');
+    expect(localStorage.getItem('eventsphere_theme')).toBe('evening');
   });
 });

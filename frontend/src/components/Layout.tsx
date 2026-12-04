@@ -11,11 +11,13 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  Moon,
   Scale,
   Search,
   ShieldCheck,
   Sparkles,
   Store,
+  Sun,
   User,
   X,
 } from 'lucide-react';
@@ -34,6 +36,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [categories, setCategories] = useState<Category[]>([]);
+  const [theme, setTheme] = useState<'ivory' | 'evening'>(() => {
+    const saved = localStorage.getItem('eventsphere_theme');
+    return saved === 'evening' ? 'evening' : 'ivory';
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('eventsphere_theme', theme);
+  }, [theme]);
 
   useEffect(() => {
     api.get<Category[]>('/categories').then(setCategories).catch(() => {});
@@ -204,6 +215,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
           {/* Right User Actions */}
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setTheme((t) => (t === 'ivory' ? 'evening' : 'ivory'))}
+              aria-label={theme === 'ivory' ? 'Switch to Evening Charcoal theme' : 'Switch to Warm Ivory theme'}
+              title={theme === 'ivory' ? 'Evening Charcoal Theme' : 'Warm Ivory Theme'}
+              className="rounded-lg p-2 text-charcoal-600 hover:bg-ivory-200/70 hover:text-burgundy"
+            >
+              {theme === 'ivory' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4 text-gold" />}
+            </button>
             {user ? (
               <>
                 <Link
