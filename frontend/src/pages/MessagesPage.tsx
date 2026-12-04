@@ -1,10 +1,36 @@
-import React, { useEffect, useState } from 'react';
-import { MessageSquare, Send } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { MessageSquare, Search, Send, Sparkles } from 'lucide-react';
 import { api } from '../api/client';
 import { ChatMessage, Conversation } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { EmptyState } from '../components/EmptyState';
 import { useMarketplace } from '../context/MarketplaceContext';
+
+const VENDOR_TEMPLATES = [
+  {
+    label: 'Confirm Date Available',
+    text: 'Hello! Thank you for reaching out — your celebration date is currently open on our studio calendar. Would you like us to prepare an itemized quotation?',
+  },
+  {
+    label: 'Request Venue & Guest Count',
+    text: 'We would love to curate a custom proposal for you. Could you share your approximate guest count and celebration venue?',
+  },
+  {
+    label: 'Quote Sent Notice',
+    text: 'We have dispatched a tailored quotation to your Quotations inbox. Please let us know if you would like any optional add-ons adjusted!',
+  },
+];
+
+const CUSTOMER_TEMPLATES = [
+  {
+    label: 'Check Date Availability',
+    text: 'Hello! Could you confirm whether your team is available for our upcoming celebration and share your recommended package tier?',
+  },
+  {
+    label: 'Request Custom Quote',
+    text: 'Hi! We loved reviewing your portfolio. Could you prepare an itemized quote based on our guest count and venue location?',
+  },
+];
 
 export function MessagesPage() {
   const { user } = useAuth();
@@ -13,8 +39,21 @@ export function MessagesPage() {
   const [activeId, setActiveId] = useState<number | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
+  const [threadSearch, setThreadSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+
+  const templates = user?.role === 'vendor' ? VENDOR_TEMPLATES : CUSTOMER_TEMPLATES;
+  const filteredConversations = useMemo(() => {
+    const q = threadSearch.trim().toLowerCase();
+    if (!q) return conversations;
+    return conversations.filter(
+      (c) =>
+        c.subject.toLowerCase().includes(q) ||
+        c.vendor_name.toLowerCase().includes(q) ||
+        c.customer_name.toLowerCase().includes(q)
+    );
+  }, [conversations, threadSearch]);
 
   const loadConversations = () => {
     api
@@ -115,8 +154,20 @@ export function MessagesPage() {
         <div className="luxury-card grid min-h-[500px] grid-cols-1 overflow-hidden rounded-2xl md:grid-cols-12">
           {/* Threads */}
           <div className="border-b border-ivory-200 bg-ivory-50 md:col-span-4 md:border-b-0 md:border-r">
+            <div className="border-b border-ivory-200 p-3">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-charcoal-400" />
+                <input
+                  type="search"
+                  value={threadSearch}
+                  onChange={(e) => setThreadSearch(e.target.value)}
+                  placeholder="Filter conversations..."
+                  className="luxury-input pl-8 py-1.5 text-xs"
+                />
+              </div>
+            </div>
             <div className="divide-y divide-ivory-200">
-              {conversations.map((c) => {
+              {filteredConversations.map((c) => {
                 const label = user?.role === 'vendor' ? c.customer_name : c.vendor_name;
                 return (
                   <button
@@ -176,6 +227,22 @@ export function MessagesPage() {
                       </div>
                     );
                   })}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 border-t border-ivory-200 bg-ivory px-3 py-2">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-burgundy">
+                    <Sparkles className="h-3 w-3" /> Quick Reply:
+                  </span>
+                  {templates.map((tpl) => (
+                    <button
+                      key={tpl.label}
+                      type="button"
+                      onClick={() => setDraft(tpl.text)}
+                      className="rounded-full border border-[#dfd2be] bg-ivory-50 px-2.5 py-0.5 text-[11px] font-medium text-charcoal-700 hover:border-burgundy hover:text-burgundy"
+                    >
+                      {tpl.label}
+                    </button>
+                  ))}
                 </div>
 
                 <form onSubmit={handleSend} className="flex gap-2 border-t border-ivory-200 bg-ivory-50 p-3">

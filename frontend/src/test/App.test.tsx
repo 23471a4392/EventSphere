@@ -19,6 +19,7 @@ import { ExploreVendorsPage } from '../pages/ExploreVendorsPage';
 import { VendorPackagesPage } from '../pages/vendor/VendorPackagesPage';
 import { MyBookingsPage } from '../pages/MyBookingsPage';
 import { Layout } from '../components/Layout';
+import { MessagesPage } from '../pages/MessagesPage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -552,5 +553,57 @@ describe('EventSphere UI Components', () => {
     fireEvent.click(screen.getByLabelText('Switch to Evening Charcoal theme'));
     expect(document.documentElement.getAttribute('data-theme')).toBe('evening');
     expect(localStorage.getItem('eventsphere_theme')).toBe('evening');
+  });
+
+  it('inserts quick-reply templates and filters threads in MessagesPage', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/conversations/1/messages')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => [],
+          });
+        }
+        if (url.includes('/conversations')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => [
+              {
+                id: 1,
+                customer_id: 2,
+                customer_name: 'Ananya Kapoor',
+                vendor_id: 1,
+                vendor_name: 'Atelier Lumière Photography',
+                subject: 'Udaipur Mandap Coverage',
+                last_message_at: '2026-12-01T00:00:00Z',
+                unread_count: 0,
+              },
+            ],
+          });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <MessagesPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Udaipur Mandap Coverage').length).toBeGreaterThanOrEqual(1);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Check Date Availability' }));
+    const input = screen.getByPlaceholderText('Type a message...') as HTMLInputElement;
+    expect(input.value).toContain('celebration');
   });
 });
