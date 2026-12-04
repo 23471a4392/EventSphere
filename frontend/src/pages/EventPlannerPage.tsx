@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, CheckSquare, Plus, Square, Trash2, X } from 'lucide-react';
+import { Calendar, CheckSquare, Download, Plus, Square, Trash2, Users, X } from 'lucide-react';
 import { api, formatCurrency } from '../api/client';
-import { EventPlan } from '../types';
+import { EventGuest, EventPlan } from '../types';
 import { EmptyState } from '../components/EmptyState';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { useMarketplace } from '../context/MarketplaceContext';
@@ -28,6 +28,14 @@ export function EventPlannerPage() {
   const [itemTitle, setItemTitle] = useState<Record<number, string>>({});
   const [itemCategory, setItemCategory] = useState<Record<number, string>>({});
   const [itemBudget, setItemBudget] = useState<Record<number, string>>({});
+
+  // Per-plan active sub-tab & guest draft
+  const [activeSubTab, setActiveSubTab] = useState<Record<number, 'checklist' | 'guests'>>({});
+  const [guestName, setGuestName] = useState<Record<number, string>>({});
+  const [guestEmail, setGuestEmail] = useState<Record<number, string>>({});
+  const [guestParty, setGuestParty] = useState<Record<number, string>>({});
+  const [guestTable, setGuestTable] = useState<Record<number, string>>({});
+  const [guestDiet, setGuestDiet] = useState<Record<number, string>>({});
 
   const load = () => {
     setLoading(true);
@@ -89,6 +97,51 @@ export function EventPlannerPage() {
 
   const toggleItem = async (planId: number, itemId: number) => {
     await api.patch(`/events/${planId}/checklist/${itemId}/toggle`);
+    load();
+  };
+
+  const handleAddGuest = async (e: React.FormEvent, planId: number) => {
+    e.preventDefault();
+    const gName = (guestName[planId] || '').trim();
+    if (gName.length < 2) return;
+    try {
+      await api.post(`/events/${planId}/guests`, {
+        full_name: gName,
+        email: guestEmail[planId]?.trim() || null,
+        party_size: Number(guestParty[planId] || 1),
+        rsvp_status: 'pending',
+        table_label: guestTable[planId]?.trim() || null,
+        dietary_note: guestDiet[planId]?.trim() || null,
+      });
+      setGuestName({ ...guestName, [planId]: '' });
+      setGuestEmail({ ...guestEmail, [planId]: '' });
+      setGuestParty({ ...guestParty, [planId]: '1' });
+      setGuestTable({ ...guestTable, [planId]: '' });
+      setGuestDiet({ ...guestDiet, [planId]: '' });
+      notify('Guest added to RSVP roster.', 'success');
+      load();
+    } catch (err: any) {
+      notify(err.message || 'Could not add guest.', 'error');
+    }
+  };
+
+  const updateGuestRsvp = async (
+    planId: number,
+    guestId: number,
+    rsvp_status: EventGuest['rsvp_status']
+  ) => {
+    try {
+      await api.patch(`/events/${planId}/guests/${guestId}`, { rsvp_status });
+      notify(`RSVP updated to ${rsvp_status}.`, 'success');
+      load();
+    } catch (err: any) {
+      notify(err.message || 'Could not update RSVP.', 'error');
+    }
+  };
+
+  const removeGuest = async (planId: number, guestId: number) => {
+    await api.delete(`/events/${planId}/guests/${guestId}`);
+    notify('Guest removed.', 'info');
     load();
   };
 
@@ -190,78 +243,223 @@ export function EventPlannerPage() {
                   </div>
                 </div>
 
-                {/* Checklist Items */}
-                <div className="mt-4 space-y-2">
-                  {plan.checklist_items.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ivory-200 bg-ivory px-3.5 py-2.5 text-xs"
+                {/* Sub-tabs: Checklist vs Guests & RSVP */}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-b border-ivory-200 pb-2.5">
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveSubTab({ ...activeSubTab, [plan.id]: 'checklist' })}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                        (activeSubTab[plan.id] || 'checklist') === 'checklist'
+                          ? 'bg-burgundy text-ivory-50'
+                          : 'border border-[#dfd2be] bg-ivory text-charcoal-600'
+                      }`}
                     >
-                      <button
-                        type="button"
-                        onClick={() => toggleItem(plan.id, item.id)}
-                        className="flex items-center gap-2.5 text-left"
-                      >
-                        {item.is_completed ? (
-                          <CheckSquare className="h-4 w-4 text-forest" />
-                        ) : (
-                          <Square className="h-4 w-4 text-charcoal-400" />
-                        )}
-                        <span className={item.is_completed ? 'line-through text-charcoal-400' : 'font-medium text-charcoal'}>
-                          {item.title}
-                        </span>
-                        {item.category_label && (
-                          <span className="rounded bg-ivory-200 px-2 py-0.5 text-[10px] text-charcoal-600">
-                            {item.category_label}
-                          </span>
-                        )}
-                      </button>
-                      <div className="flex items-center gap-3">
-                        <span className="font-semibold text-burgundy">{formatCurrency(item.allocated_budget)}</span>
-                        <button
-                          type="button"
-                          onClick={() => deleteItem(plan.id, item.id)}
-                          className="text-charcoal-400 hover:text-burgundy"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                      <CheckSquare className="h-3.5 w-3.5" /> Checklist ({plan.checklist_items.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveSubTab({ ...activeSubTab, [plan.id]: 'guests' })}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                        activeSubTab[plan.id] === 'guests'
+                          ? 'bg-burgundy text-ivory-50'
+                          : 'border border-[#dfd2be] bg-ivory text-charcoal-600'
+                      }`}
+                    >
+                      <Users className="h-3.5 w-3.5" /> Guests & RSVP ({plan.attending_guests_count ?? 0} attending)
+                    </button>
+                  </div>
+
+                  {activeSubTab[plan.id] === 'guests' && (
+                    <button
+                      type="button"
+                      onClick={() => api.downloadFile(`/events/${plan.id}/guests/export`, `event-${plan.id}-guests.csv`)}
+                      className="btn-secondary px-2.5 py-1 text-[11px]"
+                    >
+                      <Download className="h-3 w-3" /> Export Guest CSV
+                    </button>
+                  )}
                 </div>
 
-                {/* Quick Add Task */}
-                <form
-                  onSubmit={(e) => handleAddChecklist(e, plan.id)}
-                  className="mt-4 grid grid-cols-1 gap-2 border-t border-ivory-200 pt-3 sm:grid-cols-12"
-                >
-                  <input
-                    type="text"
-                    required
-                    value={itemTitle[plan.id] || ''}
-                    onChange={(e) => setItemTitle({ ...itemTitle, [plan.id]: e.target.value })}
-                    placeholder="Add milestone task (e.g. Confirm Sangeet DJ)..."
-                    className="luxury-input text-xs sm:col-span-5"
-                  />
-                  <input
-                    type="text"
-                    value={itemCategory[plan.id] || ''}
-                    onChange={(e) => setItemCategory({ ...itemCategory, [plan.id]: e.target.value })}
-                    placeholder="Category (optional)"
-                    className="luxury-input text-xs sm:col-span-3"
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    value={itemBudget[plan.id] || ''}
-                    onChange={(e) => setItemBudget({ ...itemBudget, [plan.id]: e.target.value })}
-                    placeholder="Budget ₹"
-                    className="luxury-input text-xs sm:col-span-2"
-                  />
-                  <button type="submit" className="btn-secondary text-xs sm:col-span-2">
-                    <Plus className="h-3.5 w-3.5" /> Add Task
-                  </button>
-                </form>
+                {(activeSubTab[plan.id] || 'checklist') === 'checklist' ? (
+                  <>
+                    {/* Checklist Items */}
+                    <div className="mt-4 space-y-2">
+                      {plan.checklist_items.map((item) => (
+                        <div
+                          key={item.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ivory-200 bg-ivory px-3.5 py-2.5 text-xs"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => toggleItem(plan.id, item.id)}
+                            className="flex items-center gap-2.5 text-left"
+                          >
+                            {item.is_completed ? (
+                              <CheckSquare className="h-4 w-4 text-forest" />
+                            ) : (
+                              <Square className="h-4 w-4 text-charcoal-400" />
+                            )}
+                            <span className={item.is_completed ? 'line-through text-charcoal-400' : 'font-medium text-charcoal'}>
+                              {item.title}
+                            </span>
+                            {item.category_label && (
+                              <span className="rounded bg-ivory-200 px-2 py-0.5 text-[10px] text-charcoal-600">
+                                {item.category_label}
+                              </span>
+                            )}
+                          </button>
+                          <div className="flex items-center gap-3">
+                            <span className="font-semibold text-burgundy">{formatCurrency(item.allocated_budget)}</span>
+                            <button
+                              type="button"
+                              onClick={() => deleteItem(plan.id, item.id)}
+                              className="text-charcoal-400 hover:text-burgundy"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Quick Add Task */}
+                    <form
+                      onSubmit={(e) => handleAddChecklist(e, plan.id)}
+                      className="mt-4 grid grid-cols-1 gap-2 border-t border-ivory-200 pt-3 sm:grid-cols-12"
+                    >
+                      <input
+                        type="text"
+                        required
+                        value={itemTitle[plan.id] || ''}
+                        onChange={(e) => setItemTitle({ ...itemTitle, [plan.id]: e.target.value })}
+                        placeholder="Add milestone task (e.g. Confirm Sangeet DJ)..."
+                        className="luxury-input text-xs sm:col-span-5"
+                      />
+                      <input
+                        type="text"
+                        value={itemCategory[plan.id] || ''}
+                        onChange={(e) => setItemCategory({ ...itemCategory, [plan.id]: e.target.value })}
+                        placeholder="Category (optional)"
+                        className="luxury-input text-xs sm:col-span-3"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        value={itemBudget[plan.id] || ''}
+                        onChange={(e) => setItemBudget({ ...itemBudget, [plan.id]: e.target.value })}
+                        placeholder="Budget ₹"
+                        className="luxury-input text-xs sm:col-span-2"
+                      />
+                      <button type="submit" className="btn-secondary text-xs sm:col-span-2">
+                        <Plus className="h-3.5 w-3.5" /> Add Task
+                      </button>
+                    </form>
+                  </>
+                ) : (
+                  <div className="mt-4 space-y-3">
+                    {(plan.guests || []).length === 0 ? (
+                      <p className="rounded-xl border border-ivory-200 bg-ivory p-4 text-center text-xs text-charcoal-500">
+                        No guests added yet. Invite your first guest party below.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {(plan.guests || []).map((g) => (
+                          <div
+                            key={g.id}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ivory-200 bg-ivory px-3.5 py-2.5 text-xs"
+                          >
+                            <div>
+                              <span className="font-semibold text-charcoal">{g.full_name}</span>
+                              <span className="ml-2 rounded bg-ivory-200 px-1.5 py-0.5 text-[10px] font-semibold text-burgundy">
+                                Party of {g.party_size}
+                              </span>
+                              {g.table_label && (
+                                <span className="ml-1.5 text-[11px] text-charcoal-500">• {g.table_label}</span>
+                              )}
+                              {g.dietary_note && (
+                                <span className="ml-1.5 text-[11px] text-forest">• {g.dietary_note}</span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <select
+                                aria-label={`RSVP status for ${g.full_name}`}
+                                value={g.rsvp_status}
+                                onChange={(e) =>
+                                  updateGuestRsvp(
+                                    plan.id,
+                                    g.id,
+                                    e.target.value as EventGuest['rsvp_status']
+                                  )
+                                }
+                                className="luxury-input py-1 text-[11px]"
+                              >
+                                <option value="pending">Pending</option>
+                                <option value="attending">Attending</option>
+                                <option value="declined">Declined</option>
+                              </select>
+                              <button
+                                type="button"
+                                aria-label={`Remove ${g.full_name}`}
+                                onClick={() => removeGuest(plan.id, g.id)}
+                                className="text-charcoal-400 hover:text-burgundy"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <form
+                      onSubmit={(e) => handleAddGuest(e, plan.id)}
+                      className="grid grid-cols-1 gap-2 border-t border-ivory-200 pt-3 sm:grid-cols-12"
+                    >
+                      <input
+                        type="text"
+                        required
+                        value={guestName[plan.id] || ''}
+                        onChange={(e) => setGuestName({ ...guestName, [plan.id]: e.target.value })}
+                        placeholder="Guest / Family Name *"
+                        className="luxury-input text-xs sm:col-span-3"
+                      />
+                      <input
+                        type="email"
+                        value={guestEmail[plan.id] || ''}
+                        onChange={(e) => setGuestEmail({ ...guestEmail, [plan.id]: e.target.value })}
+                        placeholder="Email (optional)"
+                        className="luxury-input text-xs sm:col-span-3"
+                      />
+                      <input
+                        type="number"
+                        min={1}
+                        max={20}
+                        value={guestParty[plan.id] || '1'}
+                        onChange={(e) => setGuestParty({ ...guestParty, [plan.id]: e.target.value })}
+                        placeholder="Seats"
+                        className="luxury-input text-xs sm:col-span-1"
+                      />
+                      <input
+                        type="text"
+                        value={guestTable[plan.id] || ''}
+                        onChange={(e) => setGuestTable({ ...guestTable, [plan.id]: e.target.value })}
+                        placeholder="Table"
+                        className="luxury-input text-xs sm:col-span-2"
+                      />
+                      <input
+                        type="text"
+                        value={guestDiet[plan.id] || ''}
+                        onChange={(e) => setGuestDiet({ ...guestDiet, [plan.id]: e.target.value })}
+                        placeholder="Dietary note"
+                        className="luxury-input text-xs sm:col-span-1"
+                      />
+                      <button type="submit" className="btn-secondary text-xs sm:col-span-2">
+                        <Plus className="h-3.5 w-3.5" /> Invite
+                      </button>
+                    </form>
+                  </div>
+                )}
               </div>
             );
           })}

@@ -280,6 +280,19 @@ export interface EventChecklistItem {
   created_at: string;
 }
 
+export interface EventGuest {
+  id: number;
+  event_plan_id: number;
+  full_name: string;
+  email?: string | null;
+  phone?: string | null;
+  party_size: number;
+  rsvp_status: 'pending' | 'attending' | 'declined';
+  dietary_note?: string | null;
+  table_label?: string | null;
+  created_at: string;
+}
+
 export interface EventPlan {
   id: number;
   customer_id: number;
@@ -291,8 +304,10 @@ export interface EventPlan {
   guest_count: number;
   total_budget: number;
   allocated_total: number;
+  attending_guests_count?: number;
   notes?: string | null;
   checklist_items: EventChecklistItem[];
+  guests?: EventGuest[];
   created_at: string;
   updated_at: string;
 }

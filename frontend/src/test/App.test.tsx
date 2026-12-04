@@ -260,6 +260,7 @@ describe('EventSphere UI Components', () => {
                 guest_count: 250,
                 total_budget: 1000000,
                 allocated_total: 400000,
+                attending_guests_count: 2,
                 checklist_items: [
                   {
                     id: 10,
@@ -268,6 +269,17 @@ describe('EventSphere UI Components', () => {
                     category_label: 'Photography',
                     allocated_budget: 400000,
                     is_completed: false,
+                    created_at: '2026-12-01T00:00:00Z',
+                  },
+                ],
+                guests: [
+                  {
+                    id: 30,
+                    event_plan_id: 1,
+                    full_name: 'Vikram Kapoor',
+                    party_size: 2,
+                    rsvp_status: 'attending',
+                    table_label: 'Royal Table 1',
                     created_at: '2026-12-01T00:00:00Z',
                   },
                 ],
@@ -295,6 +307,12 @@ describe('EventSphere UI Components', () => {
       expect(screen.getByText('Udaipur Celebration')).toBeInTheDocument();
       expect(screen.getByText('Book Photographer')).toBeInTheDocument();
       expect(screen.getByText('Budget Utilization (40%)')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Guests & RSVP/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Vikram Kapoor')).toBeInTheDocument();
+      expect(screen.getByLabelText('RSVP status for Vikram Kapoor')).toBeInTheDocument();
     });
   });
 
