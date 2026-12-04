@@ -171,6 +171,13 @@ class PortfolioImageOut(ORMModel):
     created_at: datetime
 
 
+class PortfolioImageUpdateIn(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=180)
+    caption: Optional[str] = Field(default=None, max_length=400)
+    event_type: Optional[str] = Field(default=None, max_length=100)
+    display_order: Optional[int] = Field(default=None, ge=0, le=9999)
+
+
 class AvailabilityIn(BaseModel):
     date: date
     status: str = Field(pattern="^(available|blocked)$")

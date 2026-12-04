@@ -32,6 +32,7 @@ from app.schemas.schemas import (
     PackageIn,
     PackageOut,
     PortfolioImageOut,
+    PortfolioImageUpdateIn,
     ReviewOut,
     ServiceIn,
     ServiceOut,
@@ -543,6 +544,36 @@ async def upload_portfolio_image(
         is_cover=is_cover,
     )
     db.add(pi)
+    db.commit()
+    db.refresh(pi)
+    return PortfolioImageOut.model_validate(pi)
+
+
+@router.patch("/me/portfolio/{image_id}", response_model=PortfolioImageOut)
+def update_portfolio_image(
+    image_id: int,
+    payload: PortfolioImageUpdateIn,
+    current_user: User = Depends(require_role("vendor")),
+    db: Session = Depends(get_db),
+):
+    """Update portfolio image metadata (title, caption, event_type, display_order)."""
+    vp = _get_my_vendor(current_user, db)
+    pi = db.query(PortfolioImage).filter(PortfolioImage.id == image_id, PortfolioImage.vendor_id == vp.id).first()
+    if not pi:
+        raise HTTPException(status_code=404, detail="Portfolio image not found.")
+
+    if payload.title is not None:
+        clean_title = payload.title.strip()
+        if not clean_title:
+            raise HTTPException(status_code=400, detail="Title cannot be empty.")
+        pi.title = clean_title
+    if payload.caption is not None:
+        pi.caption = payload.caption.strip() or None
+    if payload.event_type is not None:
+        pi.event_type = payload.event_type.strip() or None
+    if payload.display_order is not None:
+        pi.display_order = payload.display_order
+
     db.commit()
     db.refresh(pi)
     return PortfolioImageOut.model_validate(pi)
