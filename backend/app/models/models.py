@@ -514,6 +514,9 @@ class EventPlan(Base):
     checklist_items = relationship(
         "EventChecklistItem", back_populates="event_plan", cascade="all, delete-orphan"
     )
+    guests = relationship(
+        "EventGuest", back_populates="event_plan", cascade="all, delete-orphan"
+    )
 
 
 class EventChecklistItem(Base):
@@ -529,3 +532,20 @@ class EventChecklistItem(Base):
     created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
 
     event_plan = relationship("EventPlan", back_populates="checklist_items")
+
+
+class EventGuest(Base):
+    __tablename__ = "event_guests"
+
+    id = Column(Integer, primary_key=True, index=True)
+    event_plan_id = Column(Integer, ForeignKey("event_plans.id", ondelete="CASCADE"), nullable=False, index=True)
+    full_name = Column(String(160), nullable=False)
+    email = Column(String(180), nullable=True)
+    phone = Column(String(40), nullable=True)
+    party_size = Column(Integer, nullable=False, default=1)
+    rsvp_status = Column(String(20), nullable=False, default="pending")  # pending | attending | declined
+    dietary_note = Column(String(200), nullable=True)
+    table_label = Column(String(60), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+    event_plan = relationship("EventPlan", back_populates="guests")

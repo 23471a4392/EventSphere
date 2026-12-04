@@ -559,6 +559,36 @@ class EventPlanIn(BaseModel):
     notes: Optional[str] = None
 
 
+class EventGuestIn(BaseModel):
+    full_name: str = Field(min_length=2, max_length=160)
+    email: Optional[str] = Field(default=None, max_length=180)
+    phone: Optional[str] = Field(default=None, max_length=40)
+    party_size: int = Field(default=1, ge=1, le=20)
+    rsvp_status: str = Field(default="pending", pattern="^(pending|attending|declined)$")
+    dietary_note: Optional[str] = Field(default=None, max_length=200)
+    table_label: Optional[str] = Field(default=None, max_length=60)
+
+
+class EventGuestUpdateIn(BaseModel):
+    rsvp_status: Optional[str] = Field(default=None, pattern="^(pending|attending|declined)$")
+    party_size: Optional[int] = Field(default=None, ge=1, le=20)
+    dietary_note: Optional[str] = Field(default=None, max_length=200)
+    table_label: Optional[str] = Field(default=None, max_length=60)
+
+
+class EventGuestOut(ORMModel):
+    id: int
+    event_plan_id: int
+    full_name: str
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    party_size: int
+    rsvp_status: str
+    dietary_note: Optional[str] = None
+    table_label: Optional[str] = None
+    created_at: datetime
+
+
 class EventPlanOut(ORMModel):
     id: int
     customer_id: int
@@ -570,7 +600,9 @@ class EventPlanOut(ORMModel):
     guest_count: int
     total_budget: float
     allocated_total: float = 0.0
+    attending_guests_count: int = 0
     notes: Optional[str] = None
     checklist_items: List[EventChecklistItemOut] = []
+    guests: List[EventGuestOut] = []
     created_at: datetime
     updated_at: datetime

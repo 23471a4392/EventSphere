@@ -11,6 +11,7 @@ from app.models.models import (
     Conversation,
     CustomerProfile,
     EventChecklistItem,
+    EventGuest,
     EventPlan,
     Favorite,
     Message,
@@ -949,6 +950,11 @@ def seed_database(db: Session) -> None:
         EventChecklistItem(event_plan_id=sample_plan.id, title="Lock Wedding Decor & Mandap Studio", category_label="Wedding Decorations", allocated_budget=340000, due_date=today + timedelta(days=10), is_completed=True),
         EventChecklistItem(event_plan_id=sample_plan.id, title="Finalize Reception Banquet Menu Tasting", category_label="Catering Services", allocated_budget=413000, due_date=today + timedelta(days=15), is_completed=False),
         EventChecklistItem(event_plan_id=sample_plan.id, title="Book Bridal Couture Makeup Trial", category_label="Makeup Artists", allocated_budget=100300, due_date=today + timedelta(days=20), is_completed=False),
+    ])
+    db.add_all([
+        EventGuest(event_plan_id=sample_plan.id, full_name="Vikram & Meera Kapoor", email="vikram.kapoor@example.com", party_size=2, rsvp_status="attending", dietary_note="Jain vegetarian", table_label="Royal Family Table 1"),
+        EventGuest(event_plan_id=sample_plan.id, full_name="Neha Singhania", email="neha.s@example.com", party_size=2, rsvp_status="pending", table_label="Friends Table 4"),
+        EventGuest(event_plan_id=sample_plan.id, full_name="Rohan Deshmukh", email="rohan.d@example.com", party_size=1, rsvp_status="declined"),
     ])
 
     db.commit()
