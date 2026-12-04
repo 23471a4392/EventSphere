@@ -6,6 +6,7 @@ import {
   CreditCard,
   Download,
   History,
+  Printer,
   Search,
   Star,
   X,
@@ -28,6 +29,7 @@ export function MyBookingsPage() {
   const [loading, setLoading] = useState(true);
 
   const [detailBooking, setDetailBooking] = useState<Booking | null>(null);
+  const [invoiceBooking, setInvoiceBooking] = useState<Booking | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
   const [cancelReason, setCancelReason] = useState('');
   const [rescheduleTarget, setRescheduleTarget] = useState<Booking | null>(null);
@@ -284,6 +286,13 @@ export function MyBookingsPage() {
                   >
                     <CalendarCheck className="h-3.5 w-3.5" /> Calendar (.ics)
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setInvoiceBooking(b)}
+                    className="btn-secondary px-3 py-1.5 text-xs"
+                  >
+                    <Printer className="h-3.5 w-3.5" /> Print Receipt
+                  </button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -532,6 +541,112 @@ export function MyBookingsPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Printable Invoice / Receipt Modal */}
+      {invoiceBooking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/55 p-4 backdrop-blur-sm">
+          <div className="luxury-card print-sheet max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl p-6 shadow-elevated">
+            <div className="flex items-start justify-between border-b border-[#dfd2be] pb-4">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-widest text-burgundy">
+                  EventSphere Celebration Receipt
+                </span>
+                <h3 className="font-display text-2xl font-bold text-charcoal">
+                  Invoice • {invoiceBooking.booking_code}
+                </h3>
+                <p className="text-xs text-charcoal-500">
+                  Demo Simulation Status:{' '}
+                  <strong className="capitalize">
+                    {invoiceBooking.payment_simulation_status.replace('_', ' ')}
+                  </strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInvoiceBooking(null)}
+                className="no-print text-charcoal-400 hover:text-charcoal"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-3 rounded-xl bg-ivory p-4 text-xs sm:grid-cols-2">
+              <div>
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-charcoal-400">
+                  Studio / Service Provider
+                </span>
+                <strong className="text-sm text-charcoal">{invoiceBooking.vendor_name}</strong>
+                {invoiceBooking.vendor_city && <p className="text-charcoal-500">{invoiceBooking.vendor_city}</p>}
+              </div>
+              <div>
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-charcoal-400">
+                  Client & Celebration
+                </span>
+                <strong className="text-sm text-charcoal">{invoiceBooking.customer_name}</strong>
+                <p className="text-charcoal-500">
+                  {invoiceBooking.event_type} • {invoiceBooking.event_date} • {invoiceBooking.guest_count} guests
+                </p>
+                <p className="text-charcoal-500">{invoiceBooking.event_location}</p>
+              </div>
+            </div>
+
+            <div className="mt-4 overflow-hidden rounded-xl border border-ivory-200">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-ivory-200/70 text-[11px] uppercase tracking-wider text-charcoal-600">
+                  <tr>
+                    <th className="px-3.5 py-2">Item / Service</th>
+                    <th className="px-3.5 py-2 text-right">Qty</th>
+                    <th className="px-3.5 py-2 text-right">Unit Price</th>
+                    <th className="px-3.5 py-2 text-right">Line Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-ivory-200">
+                  {invoiceBooking.items.length > 0 ? (
+                    invoiceBooking.items.map((it) => (
+                      <tr key={it.id}>
+                        <td className="px-3.5 py-2.5 font-medium text-charcoal">{it.title}</td>
+                        <td className="px-3.5 py-2.5 text-right">{it.quantity}</td>
+                        <td className="px-3.5 py-2.5 text-right">{formatCurrency(it.unit_price)}</td>
+                        <td className="px-3.5 py-2.5 text-right font-semibold">{formatCurrency(it.total_price)}</td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td className="px-3.5 py-2.5 font-medium text-charcoal">
+                        {invoiceBooking.package_name || `${invoiceBooking.event_type} Celebration Package`}
+                      </td>
+                      <td className="px-3.5 py-2.5 text-right">1</td>
+                      <td className="px-3.5 py-2.5 text-right">{formatCurrency(invoiceBooking.total_amount)}</td>
+                      <td className="px-3.5 py-2.5 text-right font-semibold">{formatCurrency(invoiceBooking.total_amount)}</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-[#dfd2be] pt-4">
+              <p className="text-[11px] text-charcoal-500">
+                Local SQLite marketplace receipt — no real external charge processed.
+              </p>
+              <div className="text-right">
+                <span className="block text-[11px] uppercase text-charcoal-400">Total Amount</span>
+                <span className="font-display text-2xl font-bold text-burgundy">
+                  {formatCurrency(invoiceBooking.total_amount)}
+                </span>
+              </div>
+            </div>
+
+            <div className="no-print mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setInvoiceBooking(null)} className="btn-secondary text-xs">
+                Close
+              </button>
+              <button type="button" onClick={() => window.print()} className="btn-primary text-xs">
+                <Printer className="h-3.5 w-3.5" /> Print / Save as PDF
+              </button>
+            </div>
           </div>
         </div>
       )}

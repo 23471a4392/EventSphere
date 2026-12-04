@@ -17,6 +17,7 @@ import { EventPlannerPage } from '../pages/EventPlannerPage';
 import { HelpCenterPage } from '../pages/HelpCenterPage';
 import { ExploreVendorsPage } from '../pages/ExploreVendorsPage';
 import { VendorPackagesPage } from '../pages/vendor/VendorPackagesPage';
+import { MyBookingsPage } from '../pages/MyBookingsPage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -441,6 +442,77 @@ describe('EventSphere UI Components', () => {
           body: expect.stringContaining('Heritage Gold (Copy)'),
         })
       );
+    });
+  });
+
+  it('opens Printable Invoice modal in MyBookingsPage', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/bookings/my')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => [
+              {
+                id: 7,
+                booking_code: 'ES-2026-8888',
+                customer_id: 2,
+                customer_name: 'Ananya Kapoor',
+                customer_email: 'customer@eventsphere.com',
+                vendor_id: 1,
+                vendor_name: 'Atelier Lumière Photography',
+                vendor_city: 'Udaipur',
+                package_name: 'Royal Heritage',
+                event_type: 'Wedding',
+                event_date: '2026-12-20',
+                event_location: 'Taj Lake Palace',
+                guest_count: 220,
+                required_services: ['Photography'],
+                budget: 200000,
+                total_amount: 185000,
+                status: 'Confirmed',
+                payment_simulation_status: 'deposit_simulated',
+                status_history: [],
+                items: [
+                  {
+                    id: 1,
+                    title: 'Royal Heritage Two-Day Coverage',
+                    quantity: 1,
+                    unit_price: 185000,
+                    total_price: 185000,
+                  },
+                ],
+                has_review: false,
+                created_at: '2026-12-01T00:00:00Z',
+                updated_at: '2026-12-01T00:00:00Z',
+              },
+            ],
+          });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <MyBookingsPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('ES-2026-8888')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Print Receipt/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Invoice • ES-2026-8888')).toBeInTheDocument();
+      expect(screen.getByText('Royal Heritage Two-Day Coverage')).toBeInTheDocument();
     });
   });
 });
