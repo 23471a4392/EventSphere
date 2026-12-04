@@ -1,16 +1,20 @@
 import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { StatusBadge } from '../components/StatusBadge';
 import { EmptyState } from '../components/EmptyState';
+import { ConfirmModal } from '../components/ConfirmModal';
 import { VendorCard } from '../components/VendorCard';
 import { AuthProvider } from '../context/AuthContext';
 import { MarketplaceProvider } from '../context/MarketplaceContext';
 import { LoginPage } from '../pages/AuthPages';
+import { ComparePage } from '../pages/ComparePage';
+import { QuotationsPage } from '../pages/QuotationsPage';
 
 describe('EventSphere UI Components', () => {
   beforeEach(() => {
+    localStorage.clear();
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({
@@ -37,6 +41,26 @@ describe('EventSphere UI Components', () => {
     );
     expect(screen.getByText('No Bookings')).toBeInTheDocument();
     expect(screen.getByText('Explore')).toBeInTheDocument();
+  });
+
+  it('handles ConfirmModal confirm and cancel callbacks', () => {
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+    render(
+      <ConfirmModal
+        open={true}
+        title="Cancel Booking?"
+        message="This releases the studio date."
+        confirmLabel="Confirm Cancellation"
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      />
+    );
+    expect(screen.getByText('Cancel Booking?')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Confirm Cancellation'));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText('Cancel'));
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
   it('renders VendorCard with verified and sample showcase badges', () => {
@@ -88,7 +112,7 @@ describe('EventSphere UI Components', () => {
     expect(screen.getByText('Wedding Photography')).toBeInTheDocument();
   });
 
-  it('renders LoginPage with quick-fill sample account buttons', () => {
+  it('renders LoginPage with quick-fill sample account buttons and populates credentials', () => {
     render(
       <MemoryRouter>
         <AuthProvider>
@@ -99,9 +123,91 @@ describe('EventSphere UI Components', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText('Welcome Back')).toBeInTheDocument();
-    expect(screen.getByText('Customer')).toBeInTheDocument();
-    expect(screen.getByText('Vendor')).toBeInTheDocument();
-    expect(screen.getByText('Admin')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Admin'));
+    const emailInput = screen.getByPlaceholderText('you@example.com') as HTMLInputElement;
+    expect(emailInput.value).toBe('admin@eventsphere.com');
+  });
+
+  it('renders ComparePage empty state when no studios are selected', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ items: [] }),
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <ComparePage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('No studios selected for comparison')).toBeInTheDocument();
+    });
+  });
+
+  it('renders QuotationsPage with PDF download action for received quotations', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/quotations/my')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => [
+              {
+                id: 11,
+                quotation_code: 'QT-2026-9999',
+                customer_id: 2,
+                customer_name: 'Ananya Kapoor',
+                vendor_id: 1,
+                vendor_name: 'Atelier Lumière Photography',
+                vendor_city: 'Udaipur',
+                title: 'Royal Udaipur Proposal',
+                event_type: 'Wedding',
+                event_date: '2026-12-25',
+                subtotal: 100000,
+                discount_amount: 0,
+                tax_rate: 18,
+                tax_amount: 18000,
+                total_amount: 118000,
+                status: 'Sent',
+                is_sample_data: false,
+                items: [],
+                created_at: '2026-12-01T00:00:00Z',
+                updated_at: '2026-12-01T00:00:00Z',
+              },
+            ],
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ items: [] }),
+        });
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <QuotationsPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Royal Udaipur Proposal')).toBeInTheDocument();
+      expect(screen.getByText('PDF')).toBeInTheDocument();
+    });
   });
 });
