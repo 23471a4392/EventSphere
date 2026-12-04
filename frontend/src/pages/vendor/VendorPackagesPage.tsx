@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Edit2, Package, Plus, Trash2, X } from 'lucide-react';
+import { Edit2, Package, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { api, formatCurrency } from '../../api/client';
-import { ServicePackage, VendorDetail } from '../../types';
+import { Service, ServicePackage, VendorDetail } from '../../types';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { useMarketplace } from '../../context/MarketplaceContext';
 
@@ -9,10 +9,12 @@ export function VendorPackagesPage() {
   const { notify } = useMarketplace();
   const [vendor, setVendor] = useState<VendorDetail | null>(null);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<'packages' | 'services'>('packages');
+
+  // Package Modal
   const [modalOpen, setModalOpen] = useState(false);
   const [editingPkg, setEditingPkg] = useState<ServicePackage | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ServicePackage | null>(null);
-
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState(50000);
@@ -20,6 +22,17 @@ export function VendorPackagesPage() {
   const [maxGuests, setMaxGuests] = useState(250);
   const [deliverablesText, setDeliverablesText] = useState('');
   const [isPopular, setIsPopular] = useState(false);
+
+  // Service Modal
+  const [svcModalOpen, setSvcModalOpen] = useState(false);
+  const [editingSvc, setEditingSvc] = useState<Service | null>(null);
+  const [deleteSvcTarget, setDeleteSvcTarget] = useState<Service | null>(null);
+  const [svcName, setSvcName] = useState('');
+  const [svcDesc, setSvcDesc] = useState('');
+  const [svcPrice, setSvcPrice] = useState(25000);
+  const [svcUnit, setSvcUnit] = useState('per_event');
+  const [svcCatId, setSvcCatId] = useState<string>('');
+
   const [saving, setSaving] = useState(false);
 
   const load = () => {
@@ -58,6 +71,26 @@ export function VendorPackagesPage() {
     setModalOpen(true);
   };
 
+  const openCreateSvc = () => {
+    setEditingSvc(null);
+    setSvcName('');
+    setSvcDesc('');
+    setSvcPrice(25000);
+    setSvcUnit('per_event');
+    setSvcCatId(vendor?.categories[0] ? String(vendor.categories[0].id) : '');
+    setSvcModalOpen(true);
+  };
+
+  const openEditSvc = (svc: Service) => {
+    setEditingSvc(svc);
+    setSvcName(svc.name);
+    setSvcDesc(svc.description || '');
+    setSvcPrice(svc.base_price);
+    setSvcUnit(svc.price_unit);
+    setSvcCatId(svc.category_id ? String(svc.category_id) : '');
+    setSvcModalOpen(true);
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -91,6 +124,34 @@ export function VendorPackagesPage() {
     }
   };
 
+  const handleSaveSvc = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    const payload = {
+      category_id: svcCatId ? Number(svcCatId) : null,
+      name: svcName,
+      description: svcDesc,
+      base_price: Number(svcPrice),
+      price_unit: svcUnit,
+      is_active: true,
+    };
+    try {
+      if (editingSvc) {
+        await api.put(`/vendors/me/services/${editingSvc.id}`, payload);
+        notify('Service updated.', 'success');
+      } else {
+        await api.post('/vendors/me/services', payload);
+        notify('Service created.', 'success');
+      }
+      setSvcModalOpen(false);
+      load();
+    } catch (err: any) {
+      notify(err.message || 'Could not save service.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleDelete = async () => {
     if (!deleteTarget) return;
     setSaving(true);
@@ -98,6 +159,21 @@ export function VendorPackagesPage() {
       await api.delete(`/vendors/me/packages/${deleteTarget.id}`);
       notify('Package deleted.', 'info');
       setDeleteTarget(null);
+      load();
+    } catch (err: any) {
+      notify(err.message || 'Delete failed.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteSvc = async () => {
+    if (!deleteSvcTarget) return;
+    setSaving(true);
+    try {
+      await api.delete(`/vendors/me/services/${deleteSvcTarget.id}`);
+      notify('Service deleted.', 'info');
+      setDeleteSvcTarget(null);
       load();
     } catch (err: any) {
       notify(err.message || 'Delete failed.', 'error');
@@ -117,14 +193,45 @@ export function VendorPackagesPage() {
             Services & Packages
           </h1>
         </div>
-        <button type="button" onClick={openCreate} className="btn-primary text-xs">
-          <Plus className="h-3.5 w-3.5" /> Add Service Package
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={openCreateSvc} className="btn-secondary text-xs">
+            <Plus className="h-3.5 w-3.5" /> Add Service
+          </button>
+          <button type="button" onClick={openCreate} className="btn-primary text-xs">
+            <Plus className="h-3.5 w-3.5" /> Add Service Package
+          </button>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="mb-5 flex gap-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('packages')}
+          className={`rounded-full border px-4 py-1.5 text-xs font-semibold ${
+            activeTab === 'packages'
+              ? 'border-burgundy bg-burgundy text-ivory-50'
+              : 'border-[#dfd2be] bg-ivory-50 text-charcoal-600'
+          }`}
+        >
+          Tiered Packages ({vendor?.packages.length || 0})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('services')}
+          className={`rounded-full border px-4 py-1.5 text-xs font-semibold ${
+            activeTab === 'services'
+              ? 'border-burgundy bg-burgundy text-ivory-50'
+              : 'border-[#dfd2be] bg-ivory-50 text-charcoal-600'
+          }`}
+        >
+          Individual Services ({vendor?.services.length || 0})
         </button>
       </div>
 
       {loading ? (
         <div className="h-48 animate-pulse rounded-xl bg-ivory-200" />
-      ) : (
+      ) : activeTab === 'packages' ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {(vendor?.packages || []).map((pkg) => (
             <div key={pkg.id} className="luxury-card flex flex-col justify-between rounded-xl p-5">
@@ -162,8 +269,40 @@ export function VendorPackagesPage() {
             </div>
           ))}
         </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {(vendor?.services || []).map((svc) => (
+            <div key={svc.id} className="luxury-card flex flex-col justify-between rounded-xl p-5">
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <h2 className="font-display text-xl font-bold text-charcoal">{svc.name}</h2>
+                  <div className="text-right">
+                    <span className="font-bold text-burgundy">{formatCurrency(svc.base_price)}</span>
+                    <span className="block text-[10px] uppercase text-charcoal-400">
+                      {svc.price_unit.replace('_', ' ')}
+                    </span>
+                  </div>
+                </div>
+                {svc.description && <p className="mt-1.5 text-xs text-charcoal-600">{svc.description}</p>}
+              </div>
+              <div className="mt-4 flex items-center justify-end gap-2 border-t border-ivory-200 pt-3">
+                <button type="button" onClick={() => openEditSvc(svc)} className="btn-secondary px-2.5 py-1 text-xs">
+                  <Edit2 className="h-3 w-3" /> Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteSvcTarget(svc)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-burgundy-200 bg-burgundy-50 px-2.5 py-1 text-xs text-burgundy hover:bg-burgundy-100"
+                >
+                  <Trash2 className="h-3 w-3" /> Delete
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
       )}
 
+      {/* Package Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/55 p-4 backdrop-blur-sm">
           <div className="luxury-card w-full max-w-lg rounded-2xl p-6 shadow-elevated">
@@ -217,6 +356,62 @@ export function VendorPackagesPage() {
         </div>
       )}
 
+      {/* Service Modal */}
+      {svcModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/55 p-4 backdrop-blur-sm">
+          <div className="luxury-card w-full max-w-md rounded-2xl p-6 shadow-elevated">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-display text-2xl font-bold text-charcoal">
+                {editingSvc ? 'Edit Individual Service' : 'Add Individual Service'}
+              </h2>
+              <button type="button" onClick={() => setSvcModalOpen(false)}>
+                <X className="h-5 w-5 text-charcoal-500" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveSvc} className="space-y-3 text-xs">
+              <div>
+                <label className="mb-1 block font-medium">Service Name *</label>
+                <input type="text" required value={svcName} onChange={(e) => setSvcName(e.target.value)} className="luxury-input" placeholder="e.g. Live Chaat Counter / Pre-Wedding Shoot" />
+              </div>
+              <div>
+                <label className="mb-1 block font-medium">Category</label>
+                <select value={svcCatId} onChange={(e) => setSvcCatId(e.target.value)} className="luxury-input">
+                  <option value="">General</option>
+                  {(vendor?.categories || []).map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="mb-1 block font-medium">Base Price (INR) *</label>
+                  <input type="number" required min={0} value={svcPrice} onChange={(e) => setSvcPrice(Number(e.target.value))} className="luxury-input" />
+                </div>
+                <div>
+                  <label className="mb-1 block font-medium">Pricing Unit</label>
+                  <select value={svcUnit} onChange={(e) => setSvcUnit(e.target.value)} className="luxury-input">
+                    <option value="per_event">Per Event</option>
+                    <option value="per_day">Per Day</option>
+                    <option value="per_plate">Per Plate</option>
+                    <option value="per_hour">Per Hour</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block font-medium">Description</label>
+                <textarea rows={2} value={svcDesc} onChange={(e) => setSvcDesc(e.target.value)} className="luxury-input" />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setSvcModalOpen(false)} className="btn-secondary">Cancel</button>
+                <button type="submit" disabled={saving} className="btn-primary">
+                  <Sparkles className="h-3.5 w-3.5" /> {saving ? 'Saving...' : 'Save Service'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       <ConfirmModal
         open={Boolean(deleteTarget)}
         title={`Delete "${deleteTarget?.name}"?`}
@@ -226,6 +421,17 @@ export function VendorPackagesPage() {
         loading={saving}
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmModal
+        open={Boolean(deleteSvcTarget)}
+        title={`Delete "${deleteSvcTarget?.name}"?`}
+        message="This removes the service offering from your studio storefront."
+        confirmLabel="Delete Service"
+        danger
+        loading={saving}
+        onConfirm={handleDeleteSvc}
+        onCancel={() => setDeleteSvcTarget(null)}
       />
     </div>
   );
