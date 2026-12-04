@@ -1,11 +1,13 @@
+import csv
 from datetime import date, timedelta
-from io import BytesIO
+from io import BytesIO, StringIO
 from pathlib import Path
 import re
 import uuid
 from typing import List, Optional
 from PIL import Image
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi.responses import Response
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload
 
@@ -323,6 +325,28 @@ def vendor_dashboard(
             monthly_map[key]["bookings"] += 1
     monthly_series = [monthly_map[k] for k in sorted(monthly_map.keys())]
 
+    # Package performance breakdown
+    packages_by_id = {
+        p.id: p.name
+        for p in db.query(ServicePackage).filter(ServicePackage.vendor_id == vp.id).all()
+    }
+    pkg_map = {}
+    for b in bookings:
+        if b.status in ("Cancelled", "Rejected"):
+            continue
+        key = b.package_id or 0
+        pkg_name = packages_by_id.get(b.package_id, "Custom Inquiry") if b.package_id else "Custom Inquiry"
+        pkg_map.setdefault(key, {
+            "package_id": b.package_id,
+            "package_name": pkg_name,
+            "bookings_count": 0,
+            "revenue": 0.0,
+        })
+        pkg_map[key]["bookings_count"] += 1
+        if b.status in ("Confirmed", "In Progress", "Completed"):
+            pkg_map[key]["revenue"] += float(b.total_amount or 0)
+    package_breakdown = sorted(pkg_map.values(), key=lambda x: (-x["bookings_count"], -x["revenue"]))
+
     return {
         "vendor": _vendor_to_detail(vp, db),
         "stats": {
@@ -337,7 +361,37 @@ def vendor_dashboard(
             "portfolio_count": db.query(PortfolioImage).filter(PortfolioImage.vendor_id == vp.id).count(),
         },
         "monthly_series": monthly_series,
+        "package_breakdown": package_breakdown,
     }
+
+
+@router.get("/me/analytics/export")
+def export_vendor_analytics_csv(
+    current_user: User = Depends(require_role("vendor")),
+    db: Session = Depends(get_db),
+):
+    """Export studio monthly confirmed revenue and booking summary as CSV."""
+    vp = _get_my_vendor(current_user, db)
+    bookings = db.query(Booking).filter(Booking.vendor_id == vp.id).all()
+    monthly_map = {}
+    for b in bookings:
+        if b.status in ("Confirmed", "In Progress", "Completed"):
+            key = b.event_date.strftime("%Y-%m")
+            monthly_map.setdefault(key, {"bookings": 0, "revenue": 0.0})
+            monthly_map[key]["bookings"] += 1
+            monthly_map[key]["revenue"] += float(b.total_amount or 0)
+
+    buf = StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["Month", "Confirmed/Completed Bookings", "Revenue (INR)"])
+    for month in sorted(monthly_map.keys()):
+        writer.writerow([month, monthly_map[month]["bookings"], f"{monthly_map[month]['revenue']:.2f}"])
+
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename=vendor_{vp.id}_analytics.csv"},
+    )
 
 
 @router.get("/me/profile", response_model=VendorDetailOut)

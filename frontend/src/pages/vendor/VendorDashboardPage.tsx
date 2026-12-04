@@ -5,6 +5,7 @@ import {
   Calendar,
   CalendarCheck,
   DollarSign,
+  Download,
   FileText,
   Image,
   MessageSquare,
@@ -24,8 +25,10 @@ import {
 import { api, formatCurrency } from '../../api/client';
 import { VendorDetail } from '../../types';
 import { StatusBadge } from '../../components/StatusBadge';
+import { useMarketplace } from '../../context/MarketplaceContext';
 
 export function VendorDashboardPage() {
+  const { notify } = useMarketplace();
   const [data, setData] = useState<{
     vendor: VendorDetail;
     stats: {
@@ -40,6 +43,12 @@ export function VendorDashboardPage() {
       portfolio_count: number;
     };
     monthly_series: Array<{ month: string; revenue: number; bookings: number }>;
+    package_breakdown?: Array<{
+      package_id: number | null;
+      package_name: string;
+      bookings_count: number;
+      revenue: number;
+    }>;
   } | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -59,7 +68,17 @@ export function VendorDashboardPage() {
   }
 
   if (!data) return null;
-  const { vendor, stats, monthly_series } = data;
+  const { vendor, stats, monthly_series, package_breakdown = [] } = data;
+  const maxPkgRevenue = Math.max(1, ...package_breakdown.map((p) => p.revenue));
+
+  const handleExportCsv = async () => {
+    try {
+      await api.downloadFile('/vendors/me/analytics/export', `${vendor.slug || 'studio'}-analytics.csv`);
+      notify('Monthly revenue analytics CSV downloaded.', 'success');
+    } catch (err: any) {
+      notify(err.message || 'CSV export failed.', 'error');
+    }
+  };
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
@@ -86,6 +105,9 @@ export function VendorDashboardPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={handleExportCsv} className="btn-secondary text-xs">
+            <Download className="h-3.5 w-3.5" /> Export Revenue CSV
+          </button>
           <Link to={`/vendors/${vendor.id}`} className="btn-secondary text-xs">
             Preview Public Listing
           </Link>
@@ -161,6 +183,33 @@ export function VendorDashboardPage() {
           </div>
         </div>
       </div>
+
+      {package_breakdown.length > 0 && (
+        <div className="luxury-card mt-6 rounded-2xl p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-display text-2xl font-bold text-charcoal">Package Booking Breakdown</h2>
+            <span className="text-xs text-charcoal-500">Active & Completed Reservations</span>
+          </div>
+          <div className="space-y-3">
+            {package_breakdown.map((pkg, idx) => (
+              <div key={`${pkg.package_id ?? 'custom'}-${idx}`} className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-charcoal">{pkg.package_name}</span>
+                  <span className="text-charcoal-600">
+                    {pkg.bookings_count} booking{pkg.bookings_count === 1 ? '' : 's'} • {formatCurrency(pkg.revenue)}
+                  </span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-ivory-200">
+                  <div
+                    className="h-full rounded-full bg-burgundy transition-all"
+                    style={{ width: `${Math.max(6, Math.round((pkg.revenue / maxPkgRevenue) * 100))}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
