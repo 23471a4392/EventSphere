@@ -182,6 +182,9 @@ export function CustomerDashboardPage() {
           <div className="luxury-card rounded-xl p-5">
             <h2 className="font-display mb-3 text-xl font-bold text-charcoal">Quick Shortcuts</h2>
             <div className="grid grid-cols-2 gap-2 text-xs">
+              <Link to="/events" className="flex items-center gap-2 rounded-lg border border-ivory-200 bg-ivory p-2.5 font-medium hover:border-burgundy/40">
+                <CalendarCheck className="h-4 w-4 text-burgundy" /> Event Planner
+              </Link>
               <Link to="/messages" className="flex items-center gap-2 rounded-lg border border-ivory-200 bg-ivory p-2.5 font-medium hover:border-burgundy/40">
                 <MessageSquare className="h-4 w-4 text-burgundy" /> Inbox
               </Link>
@@ -190,9 +193,6 @@ export function CustomerDashboardPage() {
               </Link>
               <Link to="/compare" className="flex items-center gap-2 rounded-lg border border-ivory-200 bg-ivory p-2.5 font-medium hover:border-burgundy/40">
                 <Compass className="h-4 w-4 text-forest" /> Compare
-              </Link>
-              <Link to="/profile" className="flex items-center gap-2 rounded-lg border border-ivory-200 bg-ivory p-2.5 font-medium hover:border-burgundy/40">
-                <Heart className="h-4 w-4 text-burgundy" /> Preferences
               </Link>
             </div>
           </div>

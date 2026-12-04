@@ -268,3 +268,31 @@ export interface AppNotification {
   is_read: boolean;
   created_at: string;
 }
+
+export interface EventChecklistItem {
+  id: number;
+  event_plan_id: number;
+  title: string;
+  category_label?: string | null;
+  allocated_budget: number;
+  due_date?: string | null;
+  is_completed: boolean;
+  created_at: string;
+}
+
+export interface EventPlan {
+  id: number;
+  customer_id: number;
+  title: string;
+  event_type: string;
+  event_date?: string | null;
+  city?: string | null;
+  venue_name?: string | null;
+  guest_count: number;
+  total_budget: number;
+  allocated_total: number;
+  notes?: string | null;
+  checklist_items: EventChecklistItem[];
+  created_at: string;
+  updated_at: string;
+}

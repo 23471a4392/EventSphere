@@ -13,6 +13,7 @@ import { ComparePage } from '../pages/ComparePage';
 import { QuotationsPage } from '../pages/QuotationsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { ErrorBoundary } from '../components/ErrorBoundary';
+import { EventPlannerPage } from '../pages/EventPlannerPage';
 
 describe('EventSphere UI Components', () => {
   beforeEach(() => {
@@ -233,5 +234,61 @@ describe('EventSphere UI Components', () => {
     expect(screen.getByText('Something Went Wrong')).toBeInTheDocument();
     expect(screen.getByText('Test crash')).toBeInTheDocument();
     spy.mockRestore();
+  });
+
+  it('renders EventPlannerPage with budget progress and checklist tasks', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/events')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => [
+              {
+                id: 1,
+                customer_id: 2,
+                title: 'Udaipur Celebration',
+                event_type: 'Wedding',
+                city: 'Udaipur',
+                guest_count: 250,
+                total_budget: 1000000,
+                allocated_total: 400000,
+                checklist_items: [
+                  {
+                    id: 10,
+                    event_plan_id: 1,
+                    title: 'Book Photographer',
+                    category_label: 'Photography',
+                    allocated_budget: 400000,
+                    is_completed: false,
+                    created_at: '2026-12-01T00:00:00Z',
+                  },
+                ],
+                created_at: '2026-12-01T00:00:00Z',
+                updated_at: '2026-12-01T00:00:00Z',
+              },
+            ],
+          });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <EventPlannerPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Udaipur Celebration')).toBeInTheDocument();
+      expect(screen.getByText('Book Photographer')).toBeInTheDocument();
+      expect(screen.getByText('Budget Utilization (40%)')).toBeInTheDocument();
+    });
   });
 });

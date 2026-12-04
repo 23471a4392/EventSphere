@@ -49,6 +49,9 @@ const NotificationsPage = lazy(() =>
 const CustomerProfilePage = lazy(() =>
   import('./pages/CustomerProfilePage').then((m) => ({ default: m.CustomerProfilePage }))
 );
+const EventPlannerPage = lazy(() =>
+  import('./pages/EventPlannerPage').then((m) => ({ default: m.EventPlannerPage }))
+);
 
 const VendorDashboardPage = lazy(() =>
   import('./pages/vendor/VendorDashboardPage').then((m) => ({ default: m.VendorDashboardPage }))
@@ -148,6 +151,14 @@ export function AppRoutes() {
             element={
               <ProtectedRoute roles={['customer']}>
                 <CustomerDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/events"
+            element={
+              <ProtectedRoute roles={['customer']}>
+                <EventPlannerPage />
               </ProtectedRoute>
             }
           />
