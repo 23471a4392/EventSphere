@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bell, KeyRound, Save, User } from 'lucide-react';
 import { api } from '../api/client';
+import { PasswordInput } from '../components/PasswordInput';
 import { useAuth } from '../context/AuthContext';
 import { useMarketplace } from '../context/MarketplaceContext';
 
@@ -182,11 +183,11 @@ export function CustomerProfilePage() {
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium">Current Password *</label>
-            <input type="password" required value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="luxury-input" />
+            <PasswordInput required value={currentPassword} onChange={setCurrentPassword} ariaLabel="Current Password" />
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium">New Password *</label>
-            <input type="password" required minLength={6} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="luxury-input" />
+            <PasswordInput required minLength={6} showStrength value={newPassword} onChange={setNewPassword} ariaLabel="New Password" />
           </div>
           <button type="submit" disabled={changingPass} className="btn-secondary w-full">
             {changingPass ? 'Updating...' : 'Update Password'}

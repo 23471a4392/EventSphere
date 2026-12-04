@@ -4,6 +4,7 @@ import { Sparkles, Store, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useMarketplace } from '../context/MarketplaceContext';
 import { api } from '../api/client';
+import { PasswordInput } from '../components/PasswordInput';
 import { Category } from '../types';
 
 export function LoginPage() {
@@ -80,13 +81,12 @@ export function LoginPage() {
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-charcoal-700">Password</label>
-            <input
-              type="password"
+            <PasswordInput
               required
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={setPassword}
               placeholder="••••••••"
-              className="luxury-input"
+              ariaLabel="Password"
             />
           </div>
           <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5">
@@ -209,7 +209,15 @@ export function CustomerRegisterPage() {
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-charcoal-700">Password *</label>
-            <input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} className="luxury-input" placeholder="At least 6 characters" />
+            <PasswordInput
+              required
+              minLength={6}
+              showStrength
+              value={password}
+              onChange={setPassword}
+              placeholder="At least 6 characters"
+              ariaLabel="Create password"
+            />
           </div>
           <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5">
             {submitting ? 'Creating Account...' : 'Create Customer Account'}
@@ -327,7 +335,15 @@ export function VendorRegisterPage() {
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-charcoal-700">Password *</label>
-              <input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} className="luxury-input" placeholder="Min 6 characters" />
+              <PasswordInput
+                required
+                minLength={6}
+                showStrength
+                value={password}
+                onChange={setPassword}
+                placeholder="Min 6 characters"
+                ariaLabel="Vendor password"
+              />
             </div>
           </div>
 
