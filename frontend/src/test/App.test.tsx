@@ -14,6 +14,7 @@ import { QuotationsPage } from '../pages/QuotationsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { EventPlannerPage } from '../pages/EventPlannerPage';
+import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
   beforeEach(() => {
@@ -290,5 +291,21 @@ describe('EventSphere UI Components', () => {
       expect(screen.getByText('Book Photographer')).toBeInTheDocument();
       expect(screen.getByText('Budget Utilization (40%)')).toBeInTheDocument();
     });
+  });
+
+  it('toggles password visibility and renders strength meter in PasswordInput', () => {
+    const Wrapper = () => {
+      const [val, setVal] = React.useState('Royal@2026');
+      return <PasswordInput value={val} onChange={setVal} showStrength ariaLabel="Secret" />;
+    };
+    render(<Wrapper />);
+    const input = screen.getByLabelText('Secret') as HTMLInputElement;
+    expect(input.type).toBe('password');
+    expect(screen.getByText('Excellent')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText('Show password'));
+    expect(input.type).toBe('text');
+    fireEvent.click(screen.getByLabelText('Hide password'));
+    expect(input.type).toBe('password');
   });
 });
