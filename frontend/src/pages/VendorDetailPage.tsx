@@ -4,6 +4,8 @@ import {
   BadgeCheck,
   Calendar,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Flag,
   Heart,
@@ -65,6 +67,24 @@ export function VendorDetailPage() {
       .catch((err) => setError(err.message || 'Studio not found.'))
       .finally(() => setLoading(false));
   }, [id]);
+
+  useEffect(() => {
+    if (!lightboxImg || !vendor) return;
+    const imgs = vendor.portfolio_images || [];
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxImg(null);
+      } else if (e.key === 'ArrowRight' && imgs.length > 1) {
+        const idx = imgs.findIndex((i) => i.id === lightboxImg.id);
+        setLightboxImg(imgs[(idx + 1) % imgs.length]);
+      } else if (e.key === 'ArrowLeft' && imgs.length > 1) {
+        const idx = imgs.findIndex((i) => i.id === lightboxImg.id);
+        setLightboxImg(imgs[(idx - 1 + imgs.length) % imgs.length]);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxImg, vendor]);
 
   if (loading) {
     return (
@@ -555,22 +575,53 @@ export function VendorDetailPage() {
       </div>
 
       {/* Lightbox Modal */}
-      {lightboxImg && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/85 p-4" onClick={() => setLightboxImg(null)}>
-          <div className="max-w-3xl overflow-hidden rounded-2xl bg-ivory-50" onClick={(e) => e.stopPropagation()}>
-            <img src={resolveAssetUrl(lightboxImg.image_url)} alt={lightboxImg.title} className="max-h-[70vh] w-full object-contain bg-charcoal" />
-            <div className="flex items-center justify-between p-4">
-              <div>
-                <h3 className="font-display text-xl font-bold text-charcoal">{lightboxImg.title}</h3>
-                <p className="text-xs text-charcoal-600">{lightboxImg.caption}</p>
+      {lightboxImg && (() => {
+        const imgs = vendor.portfolio_images || [];
+        const idx = imgs.findIndex((i) => i.id === lightboxImg.id);
+        const goPrev = () => idx >= 0 && setLightboxImg(imgs[(idx - 1 + imgs.length) % imgs.length]);
+        const goNext = () => idx >= 0 && setLightboxImg(imgs[(idx + 1) % imgs.length]);
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/85 p-4" onClick={() => setLightboxImg(null)}>
+            <div className="relative w-full max-w-3xl overflow-hidden rounded-2xl bg-ivory-50" onClick={(e) => e.stopPropagation()}>
+              <div className="relative bg-charcoal">
+                <img src={resolveAssetUrl(lightboxImg.image_url)} alt={lightboxImg.title} className="max-h-[70vh] w-full object-contain" />
+                {imgs.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={goPrev}
+                      aria-label="Previous portfolio photo"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-charcoal/75 p-2 text-ivory-50 hover:bg-burgundy"
+                    >
+                      <ChevronLeft className="h-5 w-5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={goNext}
+                      aria-label="Next portfolio photo"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-charcoal/75 p-2 text-ivory-50 hover:bg-burgundy"
+                    >
+                      <ChevronRight className="h-5 w-5" />
+                    </button>
+                  </>
+                )}
               </div>
-              <button type="button" onClick={() => setLightboxImg(null)} className="btn-secondary px-3 py-1.5 text-xs">
-                Close
-              </button>
+              <div className="flex items-center justify-between gap-3 p-4">
+                <div>
+                  <span className="text-[11px] font-medium text-burgundy">
+                    Photo {idx + 1} of {imgs.length} • Use ← / → or Esc
+                  </span>
+                  <h3 className="font-display text-xl font-bold text-charcoal">{lightboxImg.title}</h3>
+                  <p className="text-xs text-charcoal-600">{lightboxImg.caption}</p>
+                </div>
+                <button type="button" onClick={() => setLightboxImg(null)} className="btn-secondary px-3 py-1.5 text-xs">
+                  Close
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Custom Quote Request Modal */}
       {quoteModalOpen && (
