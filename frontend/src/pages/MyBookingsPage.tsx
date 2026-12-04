@@ -218,6 +218,13 @@ export function MyBookingsPage() {
                   >
                     <Download className="h-3.5 w-3.5" /> Summary PDF
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => api.downloadFile(`/bookings/${b.id}/ics`, `${b.booking_code}.ics`)}
+                    className="btn-secondary px-3 py-1.5 text-xs"
+                  >
+                    <CalendarCheck className="h-3.5 w-3.5" /> Calendar (.ics)
+                  </button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">

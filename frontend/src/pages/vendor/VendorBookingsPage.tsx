@@ -194,6 +194,13 @@ export function VendorBookingsPage() {
                       Mark Completed
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => api.downloadFile(`/bookings/${b.id}/ics`, `${b.booking_code}.ics`)}
+                    className="btn-secondary px-3 py-1.5 text-xs"
+                  >
+                    <CalendarCheck className="h-3.5 w-3.5" /> .ics
+                  </button>
                 </div>
                 <span className="text-[11px] text-charcoal-400">
                   Demo Payment: <strong className="capitalize">{b.payment_simulation_status.replace('_', ' ')}</strong>
