@@ -404,6 +404,53 @@ def admin_list_reports(
     }
 
 
+@router.get("/audit-log")
+def admin_audit_log(
+    q: Optional[str] = None,
+    target_type: Optional[str] = None,
+    page: int = Query(default=1, ge=1),
+    limit: int = Query(default=15, ge=1, le=100),
+    current_user: User = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    """Search and paginate persisted administrative audit log actions."""
+    query = db.query(AdminAction).options(joinedload(AdminAction.admin))
+    if target_type and target_type != "all":
+        query = query.filter(AdminAction.target_type == target_type)
+    if q and q.strip():
+        term = f"%{q.strip()}%"
+        query = query.filter(
+            (AdminAction.action.ilike(term))
+            | (AdminAction.details.ilike(term))
+            | (AdminAction.target_type.ilike(term))
+        )
+
+    total = query.count()
+    rows = (
+        query.order_by(AdminAction.created_at.desc())
+        .offset((page - 1) * limit)
+        .limit(limit)
+        .all()
+    )
+    return {
+        "items": [
+            {
+                "id": a.id,
+                "admin_name": a.admin.full_name if a.admin else "System",
+                "target_type": a.target_type,
+                "target_id": a.target_id,
+                "action": a.action,
+                "details": a.details,
+                "created_at": a.created_at,
+            }
+            for a in rows
+        ],
+        "total": total,
+        "page": page,
+        "total_pages": max(1, (total + limit - 1) // limit),
+    }
+
+
 @router.patch("/reports/{report_id}")
 def admin_resolve_report(
     report_id: int,

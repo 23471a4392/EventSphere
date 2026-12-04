@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, Search, ShieldCheck } from 'lucide-react';
 import { api } from '../../api/client';
 import { StatusBadge } from '../../components/StatusBadge';
 import { useMarketplace } from '../../context/MarketplaceContext';
@@ -9,7 +9,28 @@ export function AdminModerationPage() {
   const [reports, setReports] = useState<any[]>([]);
   const [reviews, setReviews] = useState<any[]>([]);
   const [auditLog, setAuditLog] = useState<any[]>([]);
+  const [auditQuery, setAuditQuery] = useState('');
+  const [auditType, setAuditType] = useState('all');
+  const [auditPage, setAuditPage] = useState(1);
+  const [auditTotal, setAuditTotal] = useState(0);
+  const [auditTotalPages, setAuditTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
+
+  const loadAuditLog = (q = auditQuery, target = auditType, pageNum = auditPage) => {
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('q', q.trim());
+    if (target !== 'all') params.set('target_type', target);
+    params.set('page', String(pageNum));
+    params.set('limit', '15');
+    api
+      .get<any>(`/admin/audit-log?${params.toString()}`)
+      .then((res) => {
+        setAuditLog(res.items || []);
+        setAuditTotal(res.total || 0);
+        setAuditTotalPages(res.total_pages || 1);
+      })
+      .catch(() => {});
+  };
 
   const load = () => {
     setLoading(true);
@@ -18,7 +39,9 @@ export function AdminModerationPage() {
       .then((res) => {
         setReports(res.reports || []);
         setReviews(res.reviews || []);
-        setAuditLog(res.audit_log || []);
+        if (!auditQuery.trim() && auditType === 'all' && auditPage === 1) {
+          setAuditLog(res.audit_log || []);
+        }
       })
       .finally(() => setLoading(false));
   };
@@ -26,6 +49,10 @@ export function AdminModerationPage() {
   useEffect(() => {
     load();
   }, []);
+
+  useEffect(() => {
+    loadAuditLog();
+  }, [auditQuery, auditType, auditPage]);
 
   const resolveReport = async (id: number, status: 'resolved' | 'dismissed', hideReview = false) => {
     await api.patch(`/admin/reports/${id}`, {
@@ -122,21 +149,89 @@ export function AdminModerationPage() {
 
           {/* Audit Log */}
           <section className="luxury-card rounded-2xl p-5">
-            <h2 className="font-display mb-3 text-2xl font-bold text-charcoal">Admin Action Audit Log</h2>
-            {auditLog.length === 0 ? (
-              <p className="text-xs text-charcoal-500">No administrative actions logged yet.</p>
-            ) : (
-              <div className="divide-y divide-ivory-200 text-xs">
-                {auditLog.map((a) => (
-                  <div key={a.id} className="flex flex-wrap justify-between gap-2 py-2">
-                    <span>
-                      <strong>{a.admin_name}</strong> performed <code className="rounded bg-ivory-200 px-1">{a.action}</code> on {a.target_type} #{a.target_id}
-                      {a.details ? ` — ${a.details}` : ''}
-                    </span>
-                    <span className="text-charcoal-400">{new Date(a.created_at).toLocaleString()}</span>
-                  </div>
-                ))}
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-2xl font-bold text-charcoal">
+                  Admin Action Audit Log ({auditTotal})
+                </h2>
+                <p className="text-xs text-charcoal-500">
+                  Search or filter governance actions across users, vendors, reviews, and settings.
+                </p>
               </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-charcoal-400" />
+                  <input
+                    type="search"
+                    value={auditQuery}
+                    onChange={(e) => {
+                      setAuditQuery(e.target.value);
+                      setAuditPage(1);
+                    }}
+                    placeholder="Filter action or details..."
+                    className="luxury-input w-52 pl-8 text-xs"
+                  />
+                </div>
+                <select
+                  aria-label="Filter audit target"
+                  value={auditType}
+                  onChange={(e) => {
+                    setAuditType(e.target.value);
+                    setAuditPage(1);
+                  }}
+                  className="luxury-input w-40 text-xs"
+                >
+                  <option value="all">All Targets</option>
+                  <option value="vendor">Vendor</option>
+                  <option value="user">User</option>
+                  <option value="category">Category</option>
+                  <option value="review">Review</option>
+                  <option value="report">Report</option>
+                  <option value="settings">Settings</option>
+                </select>
+              </div>
+            </div>
+            {auditLog.length === 0 ? (
+              <p className="text-xs text-charcoal-500">No administrative actions matched the active filter.</p>
+            ) : (
+              <>
+                <div className="divide-y divide-ivory-200 text-xs">
+                  {auditLog.map((a) => (
+                    <div key={a.id} className="flex flex-wrap justify-between gap-2 py-2">
+                      <span>
+                        <strong>{a.admin_name}</strong> performed <code className="rounded bg-ivory-200 px-1">{a.action}</code> on {a.target_type} #{a.target_id}
+                        {a.details ? ` — ${a.details}` : ''}
+                      </span>
+                      <span className="text-charcoal-400">{new Date(a.created_at).toLocaleString()}</span>
+                    </div>
+                  ))}
+                </div>
+                {auditTotalPages > 1 && (
+                  <div className="mt-4 flex items-center justify-between border-t border-ivory-200 pt-3 text-xs">
+                    <span className="text-charcoal-500">
+                      Page {auditPage} of {auditTotalPages}
+                    </span>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={auditPage <= 1}
+                        onClick={() => setAuditPage((p) => Math.max(1, p - 1))}
+                        className="btn-secondary px-3 py-1 text-xs disabled:opacity-50"
+                      >
+                        Previous
+                      </button>
+                      <button
+                        type="button"
+                        disabled={auditPage >= auditTotalPages}
+                        onClick={() => setAuditPage((p) => Math.min(auditTotalPages, p + 1))}
+                        className="btn-secondary px-3 py-1 text-xs disabled:opacity-50"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </section>
         </div>
