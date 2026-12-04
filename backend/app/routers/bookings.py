@@ -254,6 +254,47 @@ def get_customer_bookings(
     return [_booking_to_out(b, db) for b in rows]
 
 
+@router.get("/my/summary")
+def get_customer_spending_summary(
+    current_user: User = Depends(require_role("customer")),
+    db: Session = Depends(get_db),
+):
+    """Aggregate committed vs pending celebration spend and breakdown by event type."""
+    rows = db.query(Booking).filter(Booking.customer_id == current_user.id).all()
+    today = date.today()
+    committed_statuses = {"Confirmed", "In Progress", "Completed"}
+    pending_statuses = {"Requested", "Under Review", "Quotation Sent"}
+
+    total_committed = sum(float(b.total_amount or 0) for b in rows if b.status in committed_statuses)
+    pending_value = sum(float(b.total_amount or 0) for b in rows if b.status in pending_statuses)
+    simulated_paid_count = sum(
+        1 for b in rows if b.payment_simulation_status in ("deposit_simulated", "paid_simulated")
+    )
+    upcoming_events = sum(
+        1
+        for b in rows
+        if b.status not in ("Cancelled", "Rejected", "Completed") and b.event_date >= today
+    )
+
+    by_type = {}
+    for b in rows:
+        if b.status in ("Cancelled", "Rejected"):
+            continue
+        key = b.event_type or "Celebration"
+        by_type.setdefault(key, {"event_type": key, "bookings_count": 0, "total_amount": 0.0})
+        by_type[key]["bookings_count"] += 1
+        by_type[key]["total_amount"] += float(b.total_amount or 0)
+
+    breakdown = sorted(by_type.values(), key=lambda x: (-x["total_amount"], -x["bookings_count"]))
+    return {
+        "total_committed": round(total_committed, 2),
+        "pending_value": round(pending_value, 2),
+        "simulated_paid_count": simulated_paid_count,
+        "upcoming_events": upcoming_events,
+        "spend_by_event_type": breakdown,
+    }
+
+
 @router.get("/vendor", response_model=List[BookingOut])
 def get_vendor_bookings(
     status: Optional[str] = None,
