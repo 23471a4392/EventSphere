@@ -1,10 +1,26 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Filter, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import { Bookmark, Filter, RotateCcw, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
 import { Category, VendorCard as VendorCardType } from '../types';
 import { VendorCard } from '../components/VendorCard';
 import { EmptyState } from '../components/EmptyState';
+
+interface SavedFilterPreset {
+  id: string;
+  label: string;
+  q: string;
+  location: string;
+  categoryFilter: string;
+  minBudget: string;
+  maxBudget: string;
+  minRating: string;
+  minExperience: string;
+  verifiedOnly: boolean;
+  sort: string;
+}
+
+const PRESETS_KEY = 'eventsphere_saved_filters';
 
 export function ExploreVendorsPage() {
   const { slug } = useParams<{ slug?: string }>();
@@ -32,6 +48,14 @@ export function ExploreVendorsPage() {
   const [verifiedOnly, setVerifiedOnly] = useState(searchParams.get('verified_only') === 'true');
   const [sort, setSort] = useState(searchParams.get('sort') || 'recommended');
   const [page, setPage] = useState(Number(searchParams.get('page') || 1));
+  const [presetName, setPresetName] = useState('');
+  const [savedPresets, setSavedPresets] = useState<SavedFilterPreset[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(PRESETS_KEY) || '[]');
+    } catch {
+      return [];
+    }
+  });
 
   useEffect(() => {
     setCategoryFilter(slug || searchParams.get('category') || '');
@@ -105,6 +129,48 @@ export function ExploreVendorsPage() {
     setSort('recommended');
     setPage(1);
     setSearchParams({});
+  };
+
+  const persistPresets = (next: SavedFilterPreset[]) => {
+    setSavedPresets(next);
+    try {
+      localStorage.setItem(PRESETS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage limits
+    }
+  };
+
+  const handleSavePreset = (e: React.FormEvent) => {
+    e.preventDefault();
+    const label = presetName.trim() || `${location || 'All Cities'} ${verifiedOnly ? 'Verified' : 'Studios'}`.trim();
+    const item: SavedFilterPreset = {
+      id: `${Date.now()}`,
+      label,
+      q,
+      location,
+      categoryFilter,
+      minBudget,
+      maxBudget,
+      minRating,
+      minExperience,
+      verifiedOnly,
+      sort,
+    };
+    persistPresets([item, ...savedPresets].slice(0, 6));
+    setPresetName('');
+  };
+
+  const applySavedPreset = (preset: SavedFilterPreset) => {
+    setQ(preset.q);
+    setLocation(preset.location);
+    if (!slug) setCategoryFilter(preset.categoryFilter);
+    setMinBudget(preset.minBudget);
+    setMaxBudget(preset.maxBudget);
+    setMinRating(preset.minRating);
+    setMinExperience(preset.minExperience);
+    setVerifiedOnly(preset.verifiedOnly);
+    setSort(preset.sort);
+    setPage(1);
   };
 
   const FilterPanel = (
@@ -266,6 +332,51 @@ export function ExploreVendorsPage() {
         />
         <span>Verified Studios Only</span>
       </label>
+
+      {/* Save Filter Preset */}
+      <div className="border-t border-ivory-200 pt-3">
+        <span className="mb-1.5 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-charcoal-500">
+          <Bookmark className="h-3 w-3 text-burgundy" /> Saved Presets
+        </span>
+        <form onSubmit={handleSavePreset} className="flex gap-1.5">
+          <input
+            type="text"
+            value={presetName}
+            onChange={(e) => setPresetName(e.target.value)}
+            placeholder="Name current filter..."
+            className="luxury-input text-xs"
+          />
+          <button type="submit" className="btn-secondary shrink-0 px-2.5 text-xs">
+            Save
+          </button>
+        </form>
+        {savedPresets.length > 0 && (
+          <div className="mt-2 space-y-1.5">
+            {savedPresets.map((p) => (
+              <div
+                key={p.id}
+                className="flex items-center justify-between gap-1 rounded-lg border border-ivory-200 bg-ivory px-2.5 py-1.5 text-[11px]"
+              >
+                <button
+                  type="button"
+                  onClick={() => applySavedPreset(p)}
+                  className="truncate font-medium text-burgundy hover:underline"
+                >
+                  {p.label}
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Delete preset ${p.label}`}
+                  onClick={() => persistPresets(savedPresets.filter((x) => x.id !== p.id))}
+                  className="text-charcoal-400 hover:text-burgundy"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 
@@ -321,6 +432,39 @@ export function ExploreVendorsPage() {
 
         {/* Results Grid */}
         <div className="lg:col-span-9">
+          {availableCities.length > 0 && (
+            <div className="mb-3 flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-charcoal-400">
+                Quick City:
+              </span>
+              <button
+                type="button"
+                onClick={() => { setLocation(''); setPage(1); }}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  !location
+                    ? 'bg-burgundy text-ivory-50'
+                    : 'border border-[#dfd2be] bg-ivory-50 text-charcoal-600 hover:border-burgundy'
+                }`}
+              >
+                All Cities
+              </button>
+              {availableCities.slice(0, 6).map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => { setLocation(c); setPage(1); }}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    location === c
+                      ? 'bg-burgundy text-ivory-50'
+                      : 'border border-[#dfd2be] bg-ivory-50 text-charcoal-600 hover:border-burgundy'
+                  }`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="mb-3 flex items-center justify-between text-xs text-charcoal-500">
             <span>
               Showing <strong className="text-charcoal">{vendors.length}</strong> of{' '}
