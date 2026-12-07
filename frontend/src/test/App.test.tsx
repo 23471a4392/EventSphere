@@ -1837,4 +1837,60 @@ describe('EventSphere UI Components', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(onChange).toHaveBeenCalledWith('');
   });
+
+  it('displays Category Pricing Benchmarks banner on ExploreVendorsPage when browsing a category slug', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/categories/photography/stats')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              slug: 'photography',
+              name: 'Photography',
+              approved_vendors: 4,
+              verified_vendors: 3,
+              min_starting_price: 55000,
+              avg_starting_price: 92000,
+              max_starting_price: 160000,
+              avg_rating: 4.8,
+            }),
+          });
+        }
+        if (url.includes('/categories/photography')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({ id: 1, slug: 'photography', name: 'Photography', vendor_count: 4 }),
+          });
+        }
+        if (url.includes('/vendors')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({ items: [], total: 0, total_pages: 1, available_cities: [] }),
+          });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      })
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/categories/photography']}>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <Routes>
+              <Route path="/categories/:slug" element={<ExploreVendorsPage />} />
+            </Routes>
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/4 Studios \(3 Verified\)/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText('4.8 ★')).toBeInTheDocument();
+  });
 });
