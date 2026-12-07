@@ -37,6 +37,8 @@ import { LandingPage } from '../pages/LandingPage';
 import { VendorDetailPage } from '../pages/VendorDetailPage';
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
 import { CustomerProfilePage } from '../pages/CustomerProfilePage';
+import { ClearableSearchInput } from '../components/ClearableSearchInput';
+import { CardSkeleton } from '../components/CardSkeleton';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -1820,5 +1822,19 @@ describe('EventSphere UI Components', () => {
         expect.objectContaining({ method: 'POST' })
       );
     });
+  });
+
+  it('renders ClearableSearchInput clear control and CardSkeleton accessible loading state', () => {
+    const onChange = vi.fn();
+    render(
+      <div>
+        <ClearableSearchInput value="Jaipur" onChange={onChange} placeholder="Search..." />
+        <CardSkeleton count={3} />
+      </div>
+    );
+
+    expect(screen.getByRole('status', { name: 'Loading content' }).children).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(onChange).toHaveBeenCalledWith('');
   });
 });
