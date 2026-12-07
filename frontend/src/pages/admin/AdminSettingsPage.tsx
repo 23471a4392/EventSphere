@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Save, Settings } from 'lucide-react';
+import { Megaphone, Save, Settings } from 'lucide-react';
 import { api } from '../../api/client';
 import { useMarketplace } from '../../context/MarketplaceContext';
 
@@ -51,7 +51,10 @@ export function AdminSettingsPage() {
       <form onSubmit={handleSave} className="luxury-card space-y-4 rounded-2xl p-6">
         {items.map((item) => (
           <div key={item.key} className="border-b border-ivory-200 pb-4 last:border-0">
-            <label className="block text-xs font-bold uppercase tracking-wider text-charcoal">
+            <label
+              htmlFor={`setting-${item.key}`}
+              className="block text-xs font-bold uppercase tracking-wider text-charcoal"
+            >
               {item.key.replace(/_/g, ' ')}
             </label>
             {item.description && (
@@ -59,6 +62,7 @@ export function AdminSettingsPage() {
             )}
             {item.key === 'auto_approve_vendors' ? (
               <select
+                id={`setting-${item.key}`}
                 value={values[item.key] || 'false'}
                 onChange={(e) => setValues({ ...values, [item.key]: e.target.value })}
                 className="luxury-input max-w-xs"
@@ -68,11 +72,29 @@ export function AdminSettingsPage() {
               </select>
             ) : (
               <input
-                type="text"
+                id={`setting-${item.key}`}
+                type={
+                  ['platform_commission_rate', 'default_tax_rate', 'cancellation_notice_days'].includes(item.key)
+                    ? 'number'
+                    : 'text'
+                }
+                min={['platform_commission_rate', 'default_tax_rate', 'cancellation_notice_days'].includes(item.key) ? 0 : undefined}
                 value={values[item.key] || ''}
                 onChange={(e) => setValues({ ...values, [item.key]: e.target.value })}
                 className="luxury-input"
               />
+            )}
+            {item.key === 'announcement_banner' && (
+              <div className="mt-3 rounded-xl border border-gold-300 bg-burgundy px-4 py-2.5 text-xs text-ivory-50">
+                <span className="mb-0.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-gold-200">
+                  <Megaphone className="h-3 w-3" /> Live Homepage Banner Preview
+                </span>
+                <p className="font-medium">
+                  {values[item.key]?.trim()
+                    ? values[item.key]
+                    : 'Banner hidden when text is cleared.'}
+                </p>
+              </div>
             )}
           </div>
         ))}
