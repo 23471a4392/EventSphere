@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BadgeCheck, Plus, Scale, Star, Trash2, X } from 'lucide-react';
+import { Award, BadgeCheck, Download, Plus, Printer, Scale, Star, Trash2, X } from 'lucide-react';
 import { api, formatCurrency, resolveAssetUrl } from '../api/client';
 import { VendorCard, VendorDetail } from '../types';
 import { useMarketplace } from '../context/MarketplaceContext';
@@ -32,6 +32,49 @@ export function ComparePage() {
   }, [compareIds]);
 
   const unadded = allVendors.filter((v) => !compareIds.includes(v.id));
+  const lowestPrice =
+    vendors.length >= 2 ? Math.min(...vendors.map((v) => Number(v.starting_price || 0))) : null;
+  const highestRating =
+    vendors.length >= 2 ? Math.max(...vendors.map((v) => Number(v.average_rating || 0))) : null;
+
+  const exportComparisonCsv = () => {
+    const headers = [
+      'Studio Name',
+      'City',
+      'Starting Price (INR)',
+      'Average Rating',
+      'Review Count',
+      'Verified',
+      'Years Experience',
+      'Max Capacity',
+      'Response SLA (hrs)',
+      'Packages Count',
+    ];
+    const escape = (val: string | number | boolean) =>
+      `"${String(val).replace(/"/g, '""')}"`;
+    const rows = vendors.map((v) => [
+      v.business_name,
+      `${v.city}${v.state ? `, ${v.state}` : ''}`,
+      v.starting_price,
+      v.average_rating,
+      v.review_count,
+      v.is_verified ? 'Yes' : 'No',
+      v.years_experience,
+      v.max_capacity || 'Flexible',
+      v.response_time_hours,
+      v.packages.length,
+    ]);
+    const csv = [headers.map(escape).join(','), ...rows.map((r) => r.map(escape).join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'eventsphere_vendor_comparison.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
@@ -64,6 +107,16 @@ export function ComparePage() {
                 </option>
               ))}
             </select>
+          )}
+          {vendors.length > 0 && (
+            <>
+              <button type="button" onClick={exportComparisonCsv} className="btn-secondary text-xs">
+                <Download className="h-3.5 w-3.5" /> Export CSV
+              </button>
+              <button type="button" onClick={() => window.print()} className="btn-secondary text-xs">
+                <Printer className="h-3.5 w-3.5" /> Print
+              </button>
+            </>
           )}
           {compareIds.length > 0 && (
             <button type="button" onClick={clearCompare} className="btn-secondary text-xs">
@@ -126,7 +179,12 @@ export function ComparePage() {
                 <td className="p-4 font-semibold text-charcoal-600">Starting Price</td>
                 {vendors.map((v) => (
                   <td key={v.id} className="p-4 text-sm font-bold text-burgundy">
-                    {formatCurrency(v.starting_price)}
+                    <span>{formatCurrency(v.starting_price)}</span>
+                    {lowestPrice !== null && v.starting_price === lowestPrice && (
+                      <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-forest-100 px-2 py-0.5 text-[10px] font-semibold text-forest-700">
+                        Best Value
+                      </span>
+                    )}
                   </td>
                 ))}
               </tr>
@@ -138,6 +196,11 @@ export function ComparePage() {
                       <Star className="h-3.5 w-3.5 fill-gold text-gold" />
                       {v.average_rating > 0 ? v.average_rating.toFixed(1) : 'New'} ({v.review_count} reviews)
                     </span>
+                    {highestRating !== null && highestRating > 0 && v.average_rating === highestRating && (
+                      <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-gold-100 px-2 py-0.5 text-[10px] font-semibold text-burgundy">
+                        <Award className="h-3 w-3" /> Top Rated
+                      </span>
+                    )}
                   </td>
                 ))}
               </tr>
