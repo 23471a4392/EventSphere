@@ -12,6 +12,8 @@ import {
   MapPin,
   MessageSquare,
   Scale,
+  Search,
+  Share2,
   Sparkles,
   Star,
   Users,
@@ -32,6 +34,18 @@ export function VendorDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [lightboxImg, setLightboxImg] = useState<PortfolioImage | null>(null);
+  const [pkgFilter, setPkgFilter] = useState('');
+
+  const handleCopyStudioLink = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(window.location.href);
+      }
+      notify('Studio profile link copied to clipboard.', 'success');
+    } catch {
+      notify('Studio profile URL ready in your browser address bar.', 'info');
+    }
+  };
 
   // Modals
   const [quoteModalOpen, setQuoteModalOpen] = useState(false);
@@ -249,6 +263,14 @@ export function VendorDetailPage() {
                 <Heart className={`mr-1.5 inline h-3.5 w-3.5 ${isFav ? 'fill-current' : ''}`} />
                 {isFav ? 'Saved' : 'Save'}
               </button>
+              <button
+                type="button"
+                onClick={handleCopyStudioLink}
+                className="rounded-lg bg-ivory-50/90 px-3 py-2 text-xs font-medium text-charcoal backdrop-blur-sm transition-colors hover:bg-gold-100"
+              >
+                <Share2 className="mr-1.5 inline h-3.5 w-3.5" />
+                Share Link
+              </button>
             </div>
           </div>
         </div>
@@ -319,14 +341,38 @@ export function VendorDetailPage() {
 
           {/* Service Packages */}
           <section className="space-y-3">
-            <h2 className="font-display text-2xl font-bold text-charcoal">Curated Service Packages</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-2xl font-bold text-charcoal">Curated Service Packages</h2>
+              {vendor.packages.length > 0 && (
+                <div className="relative w-full sm:w-64">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-charcoal-400" />
+                  <input
+                    type="text"
+                    value={pkgFilter}
+                    onChange={(e) => setPkgFilter(e.target.value)}
+                    placeholder="Filter packages or deliverables..."
+                    className="input-luxury w-full py-1.5 pl-8 pr-3 text-xs"
+                  />
+                </div>
+              )}
+            </div>
             {vendor.packages.length === 0 ? (
               <div className="luxury-card rounded-xl p-5 text-sm text-charcoal-500">
                 Custom packages available on quotation request.
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {vendor.packages.map((pkg) => (
+                {vendor.packages
+                  .filter((pkg) => {
+                    const q = pkgFilter.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      pkg.name.toLowerCase().includes(q) ||
+                      (pkg.description || '').toLowerCase().includes(q) ||
+                      (pkg.deliverables || []).some((d) => d.toLowerCase().includes(q))
+                    );
+                  })
+                  .map((pkg) => (
                   <div
                     key={pkg.id}
                     className={`luxury-card flex flex-col rounded-xl p-5 ${
