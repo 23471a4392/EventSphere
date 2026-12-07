@@ -1,12 +1,25 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Compass } from 'lucide-react';
+import { ArrowRight, Compass, Search } from 'lucide-react';
 import { api, resolveAssetUrl } from '../api/client';
 import { Category } from '../types';
 
 export function CategoriesPage() {
   const [categories, setCategories] = useState<Category[]>([]);
+  const [searchQ, setSearchQ] = useState('');
+  const [sortBy, setSortBy] = useState<'order' | 'studios' | 'alpha'>('order');
   const [loading, setLoading] = useState(true);
+
+  const visibleCategories = useMemo(() => {
+    const q = searchQ.trim().toLowerCase();
+    const list = categories.filter((c) => {
+      if (!q) return true;
+      return c.name.toLowerCase().includes(q) || (c.description || '').toLowerCase().includes(q);
+    });
+    if (sortBy === 'studios') return [...list].sort((a, b) => b.vendor_count - a.vendor_count);
+    if (sortBy === 'alpha') return [...list].sort((a, b) => a.name.localeCompare(b.name));
+    return list;
+  }, [categories, searchQ, sortBy]);
 
   useEffect(() => {
     api
@@ -34,6 +47,37 @@ export function CategoriesPage() {
         </Link>
       </div>
 
+      {!loading && categories.length > 0 && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-charcoal-500">
+            Showing <strong className="text-charcoal">{visibleCategories.length}</strong> of{' '}
+            <strong className="text-charcoal">{categories.length}</strong> specialties
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-60">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-charcoal-400" />
+              <input
+                type="search"
+                value={searchQ}
+                onChange={(e) => setSearchQ(e.target.value)}
+                placeholder="Search category..."
+                className="luxury-input pl-8 text-xs"
+              />
+            </div>
+            <select
+              aria-label="Sort categories"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as 'order' | 'studios' | 'alpha')}
+              className="luxury-input w-44 text-xs"
+            >
+              <option value="order">Sort: Featured Order</option>
+              <option value="studios">Most Studios</option>
+              <option value="alpha">Alphabetical A–Z</option>
+            </select>
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 9 }).map((_, idx) => (
@@ -42,7 +86,7 @@ export function CategoriesPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {categories.map((cat) => (
+          {visibleCategories.map((cat) => (
             <Link
               key={cat.id}
               to={`/categories/${cat.slug}`}

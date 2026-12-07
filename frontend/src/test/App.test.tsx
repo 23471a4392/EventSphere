@@ -28,6 +28,7 @@ import { AdminCategoriesPage } from '../pages/admin/AdminCategoriesPage';
 import { VendorQuotationsPage } from '../pages/vendor/VendorQuotationsPage';
 import { VendorBookingsPage } from '../pages/vendor/VendorBookingsPage';
 import { FavoritesPage } from '../pages/FavoritesPage';
+import { CategoriesPage } from '../pages/CategoriesPage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -1170,5 +1171,56 @@ describe('EventSphere UI Components', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Udaipur' }));
     expect(screen.getByText('Udaipur Royal Films')).toBeInTheDocument();
     expect(screen.queryByText('Jaipur Bloom Decor')).not.toBeInTheDocument();
+  });
+
+  it('filters and sorts categories in CategoriesPage', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/categories')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => [
+              {
+                id: 1,
+                name: 'Wedding Photography',
+                slug: 'wedding-photography',
+                description: 'Editorial photo storytelling',
+                display_order: 1,
+                is_active: true,
+                vendor_count: 5,
+              },
+              {
+                id: 2,
+                name: 'Bridal Makeup',
+                slug: 'bridal-makeup',
+                description: 'Couture glam artistry',
+                display_order: 2,
+                is_active: true,
+                vendor_count: 9,
+              },
+            ],
+          });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <CategoriesPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Wedding Photography')).toBeInTheDocument();
+      expect(screen.getByText('Bridal Makeup')).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText('Sort categories'), { target: { value: 'studios' } });
+    fireEvent.change(screen.getByPlaceholderText('Search category...'), { target: { value: 'Bridal' } });
+    expect(screen.getByText('Bridal Makeup')).toBeInTheDocument();
+    expect(screen.queryByText('Wedding Photography')).not.toBeInTheDocument();
   });
 });
