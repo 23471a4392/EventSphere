@@ -70,6 +70,54 @@ def public_overview(db: Session = Depends(get_db)):
     }
 
 
+@app.get("/api/public/stats")
+def public_city_and_category_stats(db: Session = Depends(get_db)):
+    """Return city distribution and category vendor counts for homepage discovery hubs."""
+    approved = db.query(VendorProfile).filter(VendorProfile.approval_status == "approved").all()
+    city_map = {}
+    for vp in approved:
+        c = (vp.city or "Other").strip() or "Other"
+        entry = city_map.setdefault(
+            c,
+            {"city": c, "vendor_count": 0, "verified_count": 0, "price_sum": 0.0, "price_count": 0},
+        )
+        entry["vendor_count"] += 1
+        if vp.is_verified:
+            entry["verified_count"] += 1
+        if vp.starting_price is not None:
+            entry["price_sum"] += float(vp.starting_price)
+            entry["price_count"] += 1
+
+    cities = sorted(
+        [
+            {
+                "city": item["city"],
+                "vendor_count": item["vendor_count"],
+                "verified_count": item["verified_count"],
+                "avg_starting_price": round(item["price_sum"] / item["price_count"], 2)
+                if item["price_count"]
+                else 0.0,
+            }
+            for item in city_map.values()
+        ],
+        key=lambda x: (-x["vendor_count"], x["city"]),
+    )
+
+    cats = (
+        db.query(VendorCategory)
+        .filter(VendorCategory.is_active == True)
+        .order_by(VendorCategory.display_order.asc())
+        .all()
+    )
+    top_categories = []
+    for cat in cats:
+        cnt = sum(1 for vp in approved if any(c.id == cat.id for c in vp.categories))
+        top_categories.append({"slug": cat.slug, "name": cat.name, "vendor_count": cnt})
+    top_categories.sort(key=lambda x: (-x["vendor_count"], x["name"]))
+
+    return {"cities": cities, "top_categories": top_categories[:8]}
+
+
 @app.websocket("/api/ws")
 async def websocket_endpoint(websocket: WebSocket, token: str = Query(...), db: Session = Depends(get_db)):
     try:
