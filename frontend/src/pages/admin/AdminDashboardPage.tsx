@@ -24,9 +24,11 @@ import {
   YAxis,
 } from 'recharts';
 import { api, formatCurrency } from '../../api/client';
-import { UserSummary } from '../../types';
+import { UserSummary, VendorCard } from '../../types';
+import { useMarketplace } from '../../context/MarketplaceContext';
 
 export function AdminDashboardPage() {
+  const { notify } = useMarketplace();
   const [data, setData] = useState<{
     stats: {
       total_users: number;
@@ -45,14 +47,59 @@ export function AdminDashboardPage() {
     booking_status_breakdown: Array<{ status: string; count: number }>;
     recent_registrations: UserSummary[];
   } | null>(null);
+  const [pendingVendors, setPendingVendors] = useState<VendorCard[]>([]);
+  const [busyVendorId, setBusyVendorId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    api
-      .get<any>('/admin/dashboard')
-      .then(setData)
+  const loadDashboard = () => {
+    Promise.all([
+      api.get<any>('/admin/dashboard'),
+      api.get<{ items: VendorCard[] }>('/admin/vendors?status=pending&limit=5').catch(() => ({ items: [] })),
+    ])
+      .then(([dash, pending]) => {
+        setData(dash);
+        setPendingVendors(pending?.items || []);
+      })
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadDashboard();
   }, []);
+
+  const handleQuickVendorAction = async (vendorId: number, approval_status: 'approved' | 'rejected') => {
+    setBusyVendorId(vendorId);
+    try {
+      await api.patch(`/admin/vendors/${vendorId}/approval`, {
+        approval_status,
+        reason: approval_status === 'rejected' ? 'Did not meet verification criteria' : undefined,
+      });
+      notify(
+        approval_status === 'approved' ? 'Vendor studio approved.' : 'Vendor studio rejected.',
+        'success'
+      );
+      setPendingVendors((prev) => prev.filter((v) => v.id !== vendorId));
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              stats: {
+                ...prev.stats,
+                pending_vendor_approvals: Math.max(0, prev.stats.pending_vendor_approvals - 1),
+                active_vendors:
+                  approval_status === 'approved'
+                    ? prev.stats.active_vendors + 1
+                    : prev.stats.active_vendors,
+              },
+            }
+          : prev
+      );
+    } catch (err: any) {
+      notify(err.message || 'Could not update studio approval.', 'error');
+    } finally {
+      setBusyVendorId(null);
+    }
+  };
 
   if (loading || !data) {
     return (
@@ -111,6 +158,55 @@ export function AdminDashboardPage() {
         <AdminNavCard to="/admin/moderation" icon={<AlertTriangle className="h-4 w-4" />} title="Moderation" />
         <AdminNavCard to="/admin/settings" icon={<Settings className="h-4 w-4" />} title="Settings" />
       </div>
+
+      {/* Quick Pending Approvals Queue */}
+      {pendingVendors.length > 0 && (
+        <div className="luxury-card mt-6 rounded-2xl border-gold-300 bg-ivory-50 p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-xl font-bold text-charcoal">
+                Pending Studio Approvals ({pendingVendors.length})
+              </h2>
+              <p className="text-xs text-charcoal-500">
+                Review recently submitted vendor applications without leaving the overview.
+              </p>
+            </div>
+            <Link to="/admin/vendors" className="text-xs font-semibold text-burgundy hover:underline">
+              Open Full Queue →
+            </Link>
+          </div>
+          <div className="divide-y divide-ivory-200">
+            {pendingVendors.map((v) => (
+              <div key={v.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs">
+                <div>
+                  <p className="font-semibold text-charcoal">{v.business_name}</p>
+                  <p className="text-charcoal-500">
+                    {v.city} • Starting {formatCurrency(v.starting_price)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={busyVendorId === v.id}
+                    onClick={() => handleQuickVendorAction(v.id, 'approved')}
+                    className="btn-primary px-3 py-1.5 text-xs"
+                  >
+                    Approve Studio
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyVendorId === v.id}
+                    onClick={() => handleQuickVendorAction(v.id, 'rejected')}
+                    className="btn-secondary px-3 py-1.5 text-xs text-burgundy"
+                  >
+                    Reject
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Charts */}
       <div className="mt-7 grid grid-cols-1 gap-6 lg:grid-cols-2">
