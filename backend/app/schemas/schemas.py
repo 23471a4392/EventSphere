@@ -300,6 +300,10 @@ class BookingRescheduleRequest(BaseModel):
     reason: Optional[str] = Field(default=None, max_length=400)
 
 
+class BookingNoteIn(BaseModel):
+    note: str = Field(min_length=2, max_length=600)
+
+
 class BookingPaymentSimRequest(BaseModel):
     payment_type: str = Field(pattern="^(deposit_simulated|paid_simulated)$")
 

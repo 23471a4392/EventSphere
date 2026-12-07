@@ -23,6 +23,7 @@ from app.schemas.schemas import (
     BookingCancelRequest,
     BookingCreate,
     BookingItemOut,
+    BookingNoteIn,
     BookingOut,
     BookingPaymentSimRequest,
     BookingRescheduleRequest,
@@ -669,3 +670,60 @@ def export_booking_ics(
         media_type="text/calendar; charset=utf-8",
         headers={"Content-Disposition": f"attachment; filename={b.booking_code}.ics"},
     )
+
+
+@router.post("/{booking_id}/notes", response_model=BookingOut)
+def add_booking_coordination_note(
+    booking_id: int,
+    payload: BookingNoteIn,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Append an internal/timeline coordination note to a booking's status_history."""
+    b = (
+        db.query(Booking)
+        .options(joinedload(Booking.customer), joinedload(Booking.vendor), joinedload(Booking.package), joinedload(Booking.items))
+        .filter(Booking.id == booking_id)
+        .first()
+    )
+    if not b:
+        raise HTTPException(status_code=404, detail="Booking not found.")
+    if current_user.role == "customer" and b.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied.")
+    if current_user.role == "vendor":
+        vp = db.query(VendorProfile).filter(VendorProfile.user_id == current_user.id).first()
+        if not vp or b.vendor_id != vp.id:
+            raise HTTPException(status_code=403, detail="Access denied.")
+
+    clean_note = payload.note.strip()
+    history = list(b.status_history or [])
+    history.append({
+        "status": b.status,
+        "actor_role": current_user.role,
+        "note": clean_note,
+        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+    })
+    b.status_history = history
+
+    if current_user.role == "vendor" and b.customer_id:
+        notify_user(
+            db,
+            b.customer_id,
+            f"Studio Note on {b.booking_code}",
+            clean_note[:120],
+            notif_type="booking",
+            link_url="/bookings",
+        )
+    elif current_user.role == "customer" and b.vendor:
+        notify_user(
+            db,
+            b.vendor.user_id,
+            f"Client Note on {b.booking_code}",
+            clean_note[:120],
+            notif_type="booking",
+            link_url="/vendor/bookings",
+        )
+
+    db.commit()
+    db.refresh(b)
+    return _booking_to_out(b, db)
