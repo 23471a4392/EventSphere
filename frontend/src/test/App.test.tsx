@@ -30,6 +30,7 @@ import { VendorBookingsPage } from '../pages/vendor/VendorBookingsPage';
 import { FavoritesPage } from '../pages/FavoritesPage';
 import { CategoriesPage } from '../pages/CategoriesPage';
 import { AdminModerationPage } from '../pages/admin/AdminModerationPage';
+import { VendorProfilePage } from '../pages/vendor/VendorProfilePage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -1288,5 +1289,58 @@ describe('EventSphere UI Components', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'open' }));
     expect(screen.queryByText('Resolved inquiry')).not.toBeInTheDocument();
+  });
+
+  it('calculates studio readiness score in VendorProfilePage', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/categories')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => [{ id: 1, name: 'Photography', slug: 'photo', is_active: true, vendor_count: 1, display_order: 1 }],
+          });
+        }
+        if (url.includes('/vendors/me/profile')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              id: 1,
+              owner_name: 'Aarav',
+              business_name: 'Atelier Lumière',
+              tagline: 'Timeless visual stories',
+              description: 'Editorial wedding storytelling across royal palace venues.',
+              city: 'Udaipur',
+              address: 'City Palace Road',
+              years_experience: 10,
+              starting_price: 90000,
+              response_time_hours: 2,
+              website: 'https://atelier.local',
+              categories: [{ id: 1, name: 'Photography' }],
+              packages: [{ id: 1 }],
+              portfolio_images: [{ id: 1 }],
+            }),
+          });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <VendorProfilePage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Studio Readiness')).toBeInTheDocument();
+      expect(screen.getByText('100%')).toBeInTheDocument();
+    });
   });
 });
