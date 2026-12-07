@@ -773,4 +773,84 @@ describe('EventSphere UI Components', () => {
     const replyInput = screen.getByPlaceholderText('Write a gracious response...') as HTMLInputElement;
     expect(replyInput.value).toContain('Thank you');
   });
+
+  it('highlights Best Value and Top Rated vendors in ComparePage', async () => {
+    localStorage.setItem('eventsphere_compare_ids', JSON.stringify([1, 2]));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/vendors/compare')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => [
+              {
+                id: 1,
+                business_name: 'Studio Alpha',
+                slug: 'studio-alpha',
+                city: 'Udaipur',
+                starting_price: 50000,
+                average_rating: 4.5,
+                review_count: 10,
+                years_experience: 6,
+                response_time_hours: 4,
+                is_verified: true,
+                is_featured: false,
+                categories: [],
+                services: [],
+                packages: [],
+                portfolio_images: [],
+                availability: [],
+                reviews: [],
+                approval_status: 'approved',
+                is_sample_data: false,
+                owner_name: 'A',
+                owner_email: 'a@test.com',
+              },
+              {
+                id: 2,
+                business_name: 'Studio Beta',
+                slug: 'studio-beta',
+                city: 'Jaipur',
+                starting_price: 90000,
+                average_rating: 4.9,
+                review_count: 20,
+                years_experience: 10,
+                response_time_hours: 2,
+                is_verified: true,
+                is_featured: true,
+                categories: [],
+                services: [],
+                packages: [],
+                portfolio_images: [],
+                availability: [],
+                reviews: [],
+                approval_status: 'approved',
+                is_sample_data: false,
+                owner_name: 'B',
+                owner_email: 'b@test.com',
+              },
+            ],
+          });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({ items: [] }) });
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <ComparePage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Best Value')).toBeInTheDocument();
+      expect(screen.getByText('Top Rated')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Export CSV/i })).toBeInTheDocument();
+    });
+  });
 });
