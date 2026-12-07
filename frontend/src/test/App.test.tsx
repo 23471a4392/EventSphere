@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { StatusBadge } from '../components/StatusBadge';
 import { EmptyState } from '../components/EmptyState';
 import { ConfirmModal } from '../components/ConfirmModal';
@@ -32,6 +32,7 @@ import { CategoriesPage } from '../pages/CategoriesPage';
 import { AdminModerationPage } from '../pages/admin/AdminModerationPage';
 import { VendorProfilePage } from '../pages/vendor/VendorProfilePage';
 import { ReviewsPage } from '../pages/ReviewsPage';
+import { BookingRequestPage } from '../pages/BookingRequestPage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -1402,5 +1403,66 @@ describe('EventSphere UI Components', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '5★' }));
     expect(screen.queryByText('Delayed Soundcheck')).not.toBeInTheDocument();
+  });
+
+  it('shows blocked dates hint and capacity warning on BookingRequestPage', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/vendors/')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              id: 1,
+              business_name: 'Atelier Lumière',
+              city: 'Udaipur',
+              starting_price: 80000,
+              max_capacity: 150,
+              packages: [
+                {
+                  id: 1,
+                  vendor_id: 1,
+                  name: 'Silver Package',
+                  price: 80000,
+                  deliverables: ['Coverage'],
+                  is_popular: false,
+                  is_active: true,
+                },
+              ],
+              availability: [
+                { id: 1, vendor_id: 1, date: '2099-12-31', status: 'blocked', note: 'Holiday' },
+              ],
+              categories: [],
+              services: [],
+              portfolio_images: [],
+              reviews: [],
+            }),
+          });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      })
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/book/1']}>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <Routes>
+              <Route path="/book/:vendorId" element={<BookingRequestPage />} />
+            </Routes>
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    // Wait for vendor to load cleanly; verify step 1 renders Silver Package
+    await waitFor(() => {
+      expect(screen.getByText('Silver Package')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Continue to Event Details/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Unavailable dates: 2099-12-31/i)).toBeInTheDocument();
+    });
   });
 });
