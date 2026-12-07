@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import List
+from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session, joinedload
 
@@ -465,12 +465,15 @@ def send_message(
 @router.get("/notifications", response_model=List[NotificationOut])
 def get_notifications(
     unread_only: bool = False,
+    notif_type: Optional[str] = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     q = db.query(Notification).filter(Notification.user_id == current_user.id)
     if unread_only:
         q = q.filter(Notification.is_read == False)
+    if notif_type and notif_type != "all":
+        q = q.filter(Notification.type == notif_type)
     return [NotificationOut.model_validate(n) for n in q.order_by(Notification.created_at.desc()).limit(60).all()]
 
 
@@ -498,6 +501,21 @@ def mark_all_notifications_read(
     )
     db.commit()
     return {"message": "All notifications marked as read."}
+
+
+@router.delete("/notifications/clear-read")
+def clear_read_notifications(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Delete read notifications for the current user."""
+    deleted = (
+        db.query(Notification)
+        .filter(Notification.user_id == current_user.id, Notification.is_read == True)
+        .delete(synchronize_session=False)
+    )
+    db.commit()
+    return {"deleted": deleted, "message": "Read notifications cleared."}
 
 
 # ---------- Reports ----------

@@ -21,6 +21,7 @@ import { MyBookingsPage } from '../pages/MyBookingsPage';
 import { Layout } from '../components/Layout';
 import { MessagesPage } from '../pages/MessagesPage';
 import { AdminSettingsPage } from '../pages/admin/AdminSettingsPage';
+import { NotificationsPage } from '../pages/NotificationsPage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -647,6 +648,63 @@ describe('EventSphere UI Components', () => {
     await waitFor(() => {
       expect(screen.getByText('Live Homepage Banner Preview')).toBeInTheDocument();
       expect(screen.getByText('Winter Wedding Showcase 2026 Live')).toBeInTheDocument();
+    });
+  });
+
+  it('filters NotificationsPage by category type and clears read notifications', async () => {
+    const fetchMock = vi.fn().mockImplementation((url: string, opts?: RequestInit) => {
+      if (url.includes('/notifications/clear-read') && opts?.method === 'DELETE') {
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({ deleted: 1 }) });
+      }
+      if (url.includes('/notifications')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => [
+            {
+              id: 1,
+              user_id: 2,
+              title: 'Booking Confirmed',
+              message: 'Studio confirmed your date.',
+              type: 'booking',
+              is_read: true,
+              created_at: '2026-12-01T00:00:00Z',
+            },
+          ],
+        });
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <NotificationsPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Booking Confirmed')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'booking' }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('notif_type=booking'),
+        expect.any(Object)
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Clear Read/i }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/notifications/clear-read'),
+        expect.objectContaining({ method: 'DELETE' })
+      );
     });
   });
 });
