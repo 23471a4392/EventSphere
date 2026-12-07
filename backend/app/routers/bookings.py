@@ -727,3 +727,91 @@ def add_booking_coordination_note(
     db.commit()
     db.refresh(b)
     return _booking_to_out(b, db)
+
+
+def _get_authorized_booking(db: Session, booking_id: int, current_user: User) -> Booking:
+    b = (
+        db.query(Booking)
+        .options(joinedload(Booking.customer), joinedload(Booking.vendor), joinedload(Booking.package), joinedload(Booking.items))
+        .filter(Booking.id == booking_id)
+        .first()
+    )
+    if not b:
+        raise HTTPException(status_code=404, detail="Booking not found.")
+    if current_user.role == "customer" and b.customer_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Access denied.")
+    if current_user.role == "vendor":
+        vp = db.query(VendorProfile).filter(VendorProfile.user_id == current_user.id).first()
+        if not vp or b.vendor_id != vp.id:
+            raise HTTPException(status_code=403, detail="Access denied.")
+    return b
+
+
+@router.get("/{booking_id}/invoice-data")
+def get_booking_invoice_data(
+    booking_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return structured itemized invoice breakdown JSON for receipts and accounting views."""
+    b = _get_authorized_booking(db, booking_id, current_user)
+    items = [
+        {
+            "title": it.title,
+            "quantity": it.quantity,
+            "unit_price": round(float(it.unit_price), 2),
+            "total_price": round(float(it.total_price), 2),
+        }
+        for it in (b.items or [])
+    ]
+    total_amt = round(float(b.total_amount or 0.0), 2)
+    if not items:
+        label = b.package.name if b.package else f"{b.event_type} Services"
+        items = [{"title": label, "quantity": 1, "unit_price": total_amt, "total_price": total_amt}]
+        subtotal = total_amt
+    else:
+        subtotal = round(sum(row["total_price"] for row in items), 2)
+
+    tax_amt = round(max(0.0, total_amt - subtotal), 2)
+    deposit_30 = round(total_amt * 0.30, 2)
+    balance_due = round(total_amt - deposit_30, 2)
+    if b.payment_simulation_status == "paid_simulated":
+        deposit_paid = total_amt
+        remaining = 0.0
+    elif b.payment_simulation_status == "deposit_simulated":
+        deposit_paid = deposit_30
+        remaining = balance_due
+    else:
+        deposit_paid = 0.0
+        remaining = total_amt
+
+    return {
+        "invoice_number": f"INV-{b.booking_code}",
+        "booking_id": b.id,
+        "booking_code": b.booking_code,
+        "status": b.status,
+        "event_type": b.event_type,
+        "event_date": b.event_date.isoformat(),
+        "event_location": b.event_location,
+        "guest_count": b.guest_count,
+        "package_name": b.package.name if b.package else None,
+        "customer": {
+            "id": b.customer_id,
+            "name": b.customer.full_name if b.customer else "",
+            "email": b.customer.email if b.customer else "",
+            "phone": b.customer.phone if b.customer else None,
+        },
+        "vendor": {
+            "id": b.vendor_id,
+            "business_name": b.vendor.business_name if b.vendor else "",
+            "city": b.vendor.city if b.vendor else "",
+        },
+        "line_items": items,
+        "subtotal": subtotal,
+        "tax_difference": tax_amt,
+        "total_amount": total_amt,
+        "recommended_deposit_30_pct": deposit_30,
+        "simulated_amount_paid": deposit_paid,
+        "simulated_balance_due": remaining,
+        "payment_simulation_status": b.payment_simulation_status,
+    }
