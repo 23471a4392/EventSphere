@@ -36,6 +36,7 @@ import { BookingRequestPage } from '../pages/BookingRequestPage';
 import { LandingPage } from '../pages/LandingPage';
 import { VendorDetailPage } from '../pages/VendorDetailPage';
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
+import { CustomerProfilePage } from '../pages/CustomerProfilePage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -1668,5 +1669,30 @@ describe('EventSphere UI Components', () => {
     await waitFor(() => {
       expect(screen.queryByText('Saffron & Silk Decor')).not.toBeInTheDocument();
     });
+  });
+
+  it('tracks CustomerProfilePage completeness percentage and triggers JSON profile export', async () => {
+    const createObjectUrlSpy = vi.fn().mockReturnValue('blob:mock-url');
+    const revokeObjectUrlSpy = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', { value: createObjectUrlSpy, configurable: true });
+    Object.defineProperty(URL, 'revokeObjectURL', { value: revokeObjectUrlSpy, configurable: true });
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <CustomerProfilePage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('0% complete')).toBeInTheDocument();
+    const cityInput = screen.getAllByRole('textbox')[3];
+    fireEvent.change(cityInput, { target: { value: 'Jaipur' } });
+    expect(screen.getByText('17% complete')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Export My Profile/i }));
+    expect(createObjectUrlSpy).toHaveBeenCalled();
   });
 });
