@@ -224,6 +224,45 @@ def admin_list_customers(
     }
 
 
+@router.get("/customers/export/csv")
+def admin_export_customers_csv(
+    q: Optional[str] = None,
+    status: Optional[str] = None,
+    current_user: User = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    """Export filtered customer directory to CSV."""
+    query = db.query(User).filter(User.role == "customer")
+    if q and q.strip():
+        term = f"%{q.strip()}%"
+        query = query.filter((User.full_name.ilike(term)) | (User.email.ilike(term)))
+    if status == "suspended":
+        query = query.filter(User.is_suspended == True)
+    elif status == "active":
+        query = query.filter(User.is_suspended == False)
+
+    rows = query.order_by(User.created_at.desc()).all()
+    buf = StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["User ID", "Full Name", "Email", "Phone", "Account Status", "Suspension Reason", "Joined At"])
+    for u in rows:
+        writer.writerow([
+            u.id,
+            u.full_name,
+            u.email,
+            u.phone or "",
+            "Suspended" if u.is_suspended else "Active",
+            u.suspension_reason or "",
+            u.created_at.strftime("%Y-%m-%d %H:%M UTC") if u.created_at else "",
+        ])
+    buf.seek(0)
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=eventsphere_customers.csv"},
+    )
+
+
 @router.patch("/users/{user_id}/suspend")
 def admin_suspend_user(
     user_id: int,

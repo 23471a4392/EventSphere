@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Search, ShieldAlert, UserCheck, X } from 'lucide-react';
+import { Download, Search, ShieldAlert, UserCheck, X } from 'lucide-react';
 import { api } from '../../api/client';
 import { UserSummary } from '../../types';
 import { useMarketplace } from '../../context/MarketplaceContext';
@@ -50,11 +50,26 @@ export function AdminCustomersPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <div className="mb-6 border-b border-[#e4d7c3] pb-5">
-        <span className="text-xs font-semibold uppercase tracking-widest text-burgundy">
-          Client Directory
-        </span>
-        <h1 className="font-display mt-1 text-3xl font-bold text-charcoal">Manage Customers</h1>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[#e4d7c3] pb-5">
+        <div>
+          <span className="text-xs font-semibold uppercase tracking-widest text-burgundy">
+            Client Directory
+          </span>
+          <h1 className="font-display mt-1 text-3xl font-bold text-charcoal">Manage Customers</h1>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            const params = new URLSearchParams();
+            if (status !== 'all') params.set('status', status);
+            if (q.trim()) params.set('q', q.trim());
+            const qs = params.toString();
+            api.downloadCsv(`/admin/customers/export/csv${qs ? `?${qs}` : ''}`, 'eventsphere_customers.csv');
+          }}
+          className="btn-secondary text-xs"
+        >
+          <Download className="h-3.5 w-3.5" /> Export Customers CSV
+        </button>
       </div>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
