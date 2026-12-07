@@ -351,13 +351,13 @@ def start_or_message_conversation(
     )
 
 
-@router.get("/conversations/{conversation_id}/messages", response_model=List[MessageOut])
-def get_messages(
-    conversation_id: int,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    conv = db.query(Conversation).filter(Conversation.id == conversation_id).first()
+def _get_authorized_conversation(db: Session, conversation_id: int, current_user: User) -> Conversation:
+    conv = (
+        db.query(Conversation)
+        .options(joinedload(Conversation.vendor))
+        .filter(Conversation.id == conversation_id)
+        .first()
+    )
     if not conv:
         raise HTTPException(status_code=404, detail="Conversation not found.")
     if current_user.role == "customer" and conv.customer_id != current_user.id:
@@ -366,6 +366,16 @@ def get_messages(
         vp = db.query(VendorProfile).filter(VendorProfile.user_id == current_user.id).first()
         if not vp or conv.vendor_id != vp.id:
             raise HTTPException(status_code=403, detail="Access denied.")
+    return conv
+
+
+@router.get("/conversations/{conversation_id}/messages", response_model=List[MessageOut])
+def get_messages(
+    conversation_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    conv = _get_authorized_conversation(db, conversation_id, current_user)
 
     # Mark incoming messages as read
     db.query(Message).filter(
@@ -397,6 +407,27 @@ def get_messages(
     ]
 
 
+@router.post("/conversations/{conversation_id}/read")
+def mark_conversation_read(
+    conversation_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Mark all incoming messages in an authorized conversation as read without fetching history."""
+    conv = _get_authorized_conversation(db, conversation_id, current_user)
+    marked_count = (
+        db.query(Message)
+        .filter(
+            Message.conversation_id == conv.id,
+            Message.sender_id != current_user.id,
+            Message.is_read == False,
+        )
+        .update({"is_read": True})
+    )
+    db.commit()
+    return {"conversation_id": conv.id, "marked_read": marked_count}
+
+
 @router.post("/conversations/{conversation_id}/messages", response_model=MessageOut, status_code=201)
 def send_message(
     conversation_id: int,
@@ -404,20 +435,7 @@ def send_message(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    conv = (
-        db.query(Conversation)
-        .options(joinedload(Conversation.vendor))
-        .filter(Conversation.id == conversation_id)
-        .first()
-    )
-    if not conv:
-        raise HTTPException(status_code=404, detail="Conversation not found.")
-    if current_user.role == "customer" and conv.customer_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Access denied.")
-    if current_user.role == "vendor":
-        vp = db.query(VendorProfile).filter(VendorProfile.user_id == current_user.id).first()
-        if not vp or conv.vendor_id != vp.id:
-            raise HTTPException(status_code=403, detail="Access denied.")
+    conv = _get_authorized_conversation(db, conversation_id, current_user)
 
     msg = Message(
         conversation_id=conv.id,
