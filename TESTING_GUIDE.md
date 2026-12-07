@@ -2,12 +2,16 @@
 
 ## 1. Automated Backend Integration Suite (Pytest)
 
-Located across `backend/tests/`:
+Located across `backend/tests/` (18 test modules / test functions):
 - `test_workflows.py`: End-to-end coverage of all 16 core marketplace workflows on an isolated in-memory SQLite database.
 - `test_pdf_export.py`: Quotation & booking summary PDF generation and ownership access-control verification.
 - `test_ics_export.py`: Booking iCalendar (`.ics`) generation and ownership access-control verification.
 - `test_websocket.py`: JWT WebSocket rejection on invalid tokens and live `notification` + `chat_message` push delivery.
 - `test_admin_and_availability.py`: Admin category CRUD, platform settings persistence, commission/status analytics, moderation audit log, availability date-range blocking, guest capacity guard, upload type validation, and CSV exports.
+- `test_events_planner.py` & `test_event_guests.py`: Customer EventPlan, checklist budgets, EventGuest RSVP CRUD, and guest CSV roster export.
+- `test_booking_reschedule.py` & `test_customer_summary.py`: Booking reschedule conflict/lock relocation checks and customer spending summary aggregations.
+- `test_portfolio_manage.py` & `test_vendor_analytics.py`: Portfolio metadata editing, permissions, vendor package breakdown analytics, and CSV export.
+- `test_audit_log_filter.py`, `test_admin_bookings_filter.py`, `test_admin_customers_csv.py`, `test_admin_vendors_filter.py`, & `test_notifications_manage.py`: Admin audit-log/booking/vendor filters, customer CSV export, notification type filters, and clear-read endpoint.
 
 All 16 core workflows covered in `test_workflows.py`:
 1. Customer registration & login
