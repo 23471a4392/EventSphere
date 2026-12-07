@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, CheckSquare, Download, Plus, Square, Trash2, Users, X } from 'lucide-react';
+import { AlertTriangle, Calendar, CheckSquare, Download, Plus, Printer, Square, Trash2, Users, X } from 'lucide-react';
 import { api, formatCurrency } from '../api/client';
 import { EventGuest, EventPlan } from '../types';
 import { EmptyState } from '../components/EmptyState';
@@ -218,8 +218,16 @@ export function EventPlannerPage() {
                     </div>
                     <button
                       type="button"
+                      onClick={() => window.print()}
+                      className="no-print btn-secondary px-2.5 py-1.5 text-xs"
+                      title="Print Event Brief"
+                    >
+                      <Printer className="h-3.5 w-3.5" /> Print Brief
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setDeletePlanTarget(plan)}
-                      className="rounded-lg p-2 text-charcoal-400 hover:bg-burgundy-50 hover:text-burgundy"
+                      className="no-print rounded-lg p-2 text-charcoal-400 hover:bg-burgundy-50 hover:text-burgundy"
                       title="Delete Event Plan"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -241,6 +249,19 @@ export function EventPlannerPage() {
                       style={{ width: `${pct}%` }}
                     />
                   </div>
+                  {plan.total_budget > 0 && plan.allocated_total > plan.total_budget && (
+                    <div
+                      role="alert"
+                      className="mt-2.5 flex items-center gap-2 rounded-lg border border-burgundy-200 bg-burgundy-50 px-3 py-2 text-xs text-burgundy"
+                    >
+                      <AlertTriangle className="h-4 w-4 shrink-0" />
+                      <span>
+                        Budget overrun of{' '}
+                        <strong>{formatCurrency(plan.allocated_total - plan.total_budget)}</strong> —
+                        rebalance checklist allocations or increase total budget.
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Sub-tabs: Checklist vs Guests & RSVP */}
