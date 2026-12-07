@@ -33,6 +33,7 @@ import { AdminModerationPage } from '../pages/admin/AdminModerationPage';
 import { VendorProfilePage } from '../pages/vendor/VendorProfilePage';
 import { ReviewsPage } from '../pages/ReviewsPage';
 import { BookingRequestPage } from '../pages/BookingRequestPage';
+import { LandingPage } from '../pages/LandingPage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -1464,5 +1465,51 @@ describe('EventSphere UI Components', () => {
     await waitFor(() => {
       expect(screen.getByText(/Unavailable dates: 2099-12-31/i)).toBeInTheDocument();
     });
+  });
+
+  it('renders and dismisses live announcement banner on LandingPage', async () => {
+    sessionStorage.clear();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/public/overview')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              approved_vendors: 15,
+              verified_vendors: 14,
+              categories_count: 15,
+              completed_celebrations: 42,
+              announcement_banner: 'Autumn Wedding Showcase Now Open Across Udaipur & Jaipur',
+            }),
+          });
+        }
+        if (url.includes('/vendors')) {
+          return Promise.resolve({ ok: true, status: 200, json: async () => ({ items: [] }) });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <LandingPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('Autumn Wedding Showcase Now Open Across Udaipur & Jaipur')
+      ).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss announcement' }));
+    expect(
+      screen.queryByText('Autumn Wedding Showcase Now Open Across Udaipur & Jaipur')
+    ).not.toBeInTheDocument();
   });
 });
