@@ -224,6 +224,11 @@ describe('EventSphere UI Components', () => {
       expect(screen.getByText('Royal Udaipur Proposal')).toBeInTheDocument();
       expect(screen.getByText('PDF')).toBeInTheDocument();
     });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Accepted' }));
+    expect(screen.getByText('No matching quotations')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sent' }));
+    expect(screen.getByText('Royal Udaipur Proposal')).toBeInTheDocument();
   });
 
   it('renders NotFoundPage and catches runtime errors in ErrorBoundary', () => {

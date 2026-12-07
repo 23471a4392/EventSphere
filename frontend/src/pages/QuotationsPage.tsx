@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Download, FileText, Plus, Scale, X } from 'lucide-react';
+import { Check, Download, FileText, Plus, Scale, Search, X } from 'lucide-react';
 import { api, formatCurrency } from '../api/client';
 import { Quotation, VendorCard } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
@@ -15,7 +15,27 @@ export function QuotationsPage() {
   const [selectedQuote, setSelectedQuote] = useState<Quotation | null>(null);
   const [selectedOptionals, setSelectedOptionals] = useState<number[]>([]);
   const [compareIds, setCompareIds] = useState<number[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [searchQ, setSearchQ] = useState('');
+  const [sortBy, setSortBy] = useState<'newest' | 'lowest' | 'highest'>('newest');
   const [requestOpen, setRequestOpen] = useState(false);
+
+  const visibleQuotations = useMemo(() => {
+    const qLower = searchQ.trim().toLowerCase();
+    const list = quotations.filter((item) => {
+      if (statusFilter !== 'All' && item.status !== statusFilter) return false;
+      if (!qLower) return true;
+      return (
+        item.quotation_code.toLowerCase().includes(qLower) ||
+        item.title.toLowerCase().includes(qLower) ||
+        item.vendor_name.toLowerCase().includes(qLower) ||
+        item.event_type.toLowerCase().includes(qLower)
+      );
+    });
+    if (sortBy === 'lowest') return [...list].sort((a, b) => a.total_amount - b.total_amount);
+    if (sortBy === 'highest') return [...list].sort((a, b) => b.total_amount - a.total_amount);
+    return list;
+  }, [quotations, statusFilter, searchQ, sortBy]);
   const [submitting, setSubmitting] = useState(false);
 
   // Request quote form
@@ -172,17 +192,64 @@ export function QuotationsPage() {
         </div>
       )}
 
+      {!loading && quotations.length > 0 && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-1.5">
+            {['All', 'Sent', 'Accepted', 'Declined', 'Expired'].map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`rounded-full border px-3 py-1 text-xs font-medium ${
+                  statusFilter === st
+                    ? 'border-burgundy bg-burgundy text-ivory-50'
+                    : 'border-[#dfd2be] bg-ivory-50 text-charcoal-600'
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-56">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-charcoal-400" />
+              <input
+                type="search"
+                value={searchQ}
+                onChange={(e) => setSearchQ(e.target.value)}
+                placeholder="Search code, vendor, title..."
+                className="luxury-input pl-8 text-xs"
+              />
+            </div>
+            <select
+              aria-label="Sort quotations"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as 'newest' | 'lowest' | 'highest')}
+              className="luxury-input w-40 text-xs"
+            >
+              <option value="newest">Sort: Newest</option>
+              <option value="lowest">Lowest Total</option>
+              <option value="highest">Highest Total</option>
+            </select>
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <div className="space-y-3">
           {Array.from({ length: 3 }).map((_, i) => (
             <div key={i} className="h-28 animate-pulse rounded-xl bg-ivory-200" />
           ))}
         </div>
-      ) : quotations.length === 0 ? (
+      ) : visibleQuotations.length === 0 ? (
         <EmptyState
           icon={<FileText className="h-5 w-5" />}
-          title="No quotations received yet"
-          description="Request a custom quotation from any vendor studio or explore curated packages."
+          title={quotations.length === 0 ? 'No quotations received yet' : 'No matching quotations'}
+          description={
+            quotations.length === 0
+              ? 'Request a custom quotation from any vendor studio or explore curated packages.'
+              : 'Try adjusting your status tab or search term.'
+          }
           action={
             <button type="button" onClick={() => setRequestOpen(true)} className="btn-primary text-xs">
               Request Custom Quote
@@ -191,7 +258,7 @@ export function QuotationsPage() {
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {quotations.map((q) => (
+          {visibleQuotations.map((q) => (
             <div key={q.id} className="luxury-card flex flex-col justify-between rounded-xl p-5">
               <div>
                 <div className="flex flex-wrap items-start justify-between gap-2">
