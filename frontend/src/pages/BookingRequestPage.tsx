@@ -65,10 +65,15 @@ export function BookingRequestPage() {
     );
   };
 
-  const blockedDatesSet = new Set(
-    (vendor?.availability || []).filter((a) => a.status !== 'available').map((a) => a.date)
-  );
+  const blockedDates = (vendor?.availability || [])
+    .filter((a) => a.status !== 'available')
+    .map((a) => a.date)
+    .sort();
+  const blockedDatesSet = new Set(blockedDates);
   const isDateBlocked = eventDate ? blockedDatesSet.has(eventDate) : false;
+  const exceedsCapacity = Boolean(vendor?.max_capacity && guestCount > vendor.max_capacity);
+  const estimatedValue = selectedPkg ? selectedPkg.price : budget;
+  const estimatedDeposit = Math.round(estimatedValue * 0.3);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -258,6 +263,12 @@ export function BookingRequestPage() {
                     This date is blocked or already booked on the vendor’s calendar.
                   </p>
                 )}
+                {!isDateBlocked && blockedDates.length > 0 && (
+                  <p className="mt-1 text-[11px] text-charcoal-400">
+                    Unavailable dates: {blockedDates.slice(0, 4).join(', ')}
+                    {blockedDates.length > 4 ? ` (+${blockedDates.length - 4} more)` : ''}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium">Event Location / Venue *</label>
@@ -326,7 +337,12 @@ export function BookingRequestPage() {
               <button type="button" onClick={() => setStep(1)} className="btn-secondary">
                 ← Back
               </button>
-              <button type="button" onClick={() => setStep(3)} className="btn-primary">
+              <button
+                type="button"
+                disabled={isDateBlocked || exceedsCapacity}
+                onClick={() => setStep(3)}
+                className="btn-primary"
+              >
                 Review Booking →
               </button>
             </div>
@@ -355,7 +371,11 @@ export function BookingRequestPage() {
               </div>
               <div className="flex justify-between border-t border-ivory-200 pt-2 text-sm">
                 <span className="font-semibold text-charcoal">Estimated Budget / Package</span>
-                <span className="font-bold text-burgundy">{formatCurrency(selectedPkg ? selectedPkg.price : budget)}</span>
+                <span className="font-bold text-burgundy">{formatCurrency(estimatedValue)}</span>
+              </div>
+              <div className="flex justify-between text-[11px] text-charcoal-500">
+                <span>Typical 30% Confirmation Deposit (Demo)</span>
+                <span className="font-semibold text-forest">{formatCurrency(estimatedDeposit)}</span>
               </div>
             </div>
 
