@@ -40,20 +40,27 @@ export function MessagesPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [threadSearch, setThreadSearch] = useState('');
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
 
   const templates = user?.role === 'vendor' ? VENDOR_TEMPLATES : CUSTOMER_TEMPLATES;
+  const unreadTotal = useMemo(
+    () => conversations.filter((c) => c.unread_count > 0).length,
+    [conversations]
+  );
   const filteredConversations = useMemo(() => {
     const q = threadSearch.trim().toLowerCase();
-    if (!q) return conversations;
-    return conversations.filter(
-      (c) =>
+    return conversations.filter((c) => {
+      if (unreadOnly && c.unread_count === 0) return false;
+      if (!q) return true;
+      return (
         c.subject.toLowerCase().includes(q) ||
         c.vendor_name.toLowerCase().includes(q) ||
         c.customer_name.toLowerCase().includes(q)
-    );
-  }, [conversations, threadSearch]);
+      );
+    });
+  }, [conversations, threadSearch, unreadOnly]);
 
   const loadConversations = () => {
     api
@@ -165,6 +172,26 @@ export function MessagesPage() {
                   className="luxury-input pl-8 py-1.5 text-xs"
                 />
               </div>
+              <div className="mt-2 flex gap-1.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setUnreadOnly(false)}
+                  className={`rounded-full px-2.5 py-0.5 font-medium ${
+                    !unreadOnly ? 'bg-burgundy text-ivory-50' : 'bg-ivory-200 text-charcoal-600'
+                  }`}
+                >
+                  All ({conversations.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUnreadOnly(true)}
+                  className={`rounded-full px-2.5 py-0.5 font-medium ${
+                    unreadOnly ? 'bg-burgundy text-ivory-50' : 'bg-ivory-200 text-charcoal-600'
+                  }`}
+                >
+                  Unread Only ({unreadTotal})
+                </button>
+              </div>
             </div>
             <div className="divide-y divide-ivory-200">
               {filteredConversations.map((c) => {
@@ -245,18 +272,27 @@ export function MessagesPage() {
                   ))}
                 </div>
 
-                <form onSubmit={handleSend} className="flex gap-2 border-t border-ivory-200 bg-ivory-50 p-3">
-                  <input
-                    type="text"
-                    required
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    placeholder="Type a message..."
-                    className="luxury-input flex-1"
-                  />
-                  <button type="submit" disabled={sending} className="btn-primary px-4">
-                    <Send className="h-4 w-4" /> Send
-                  </button>
+                <form onSubmit={handleSend} className="space-y-1.5 border-t border-ivory-200 bg-ivory-50 p-3">
+                  <div className="flex gap-2">
+                    <textarea
+                      rows={2}
+                      required
+                      value={draft}
+                      onChange={(e) => setDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && draft.trim() && !sending) {
+                          e.preventDefault();
+                          e.currentTarget.form?.requestSubmit();
+                        }
+                      }}
+                      placeholder="Type a message..."
+                      className="luxury-input flex-1 resize-none"
+                    />
+                    <button type="submit" disabled={sending} className="btn-primary self-end px-4">
+                      <Send className="h-4 w-4" /> Send
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-charcoal-400">Tip: Press Ctrl+Enter to send immediately.</p>
                 </form>
               </>
             ) : (

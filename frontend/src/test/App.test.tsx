@@ -1743,4 +1743,82 @@ describe('EventSphere UI Components', () => {
     fireEvent.click(screen.getByRole('button', { name: /Print Brief/i }));
     expect(printSpy).toHaveBeenCalled();
   });
+
+  it('filters unread conversations and submits via Ctrl+Enter in MessagesPage', async () => {
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url.endsWith('/conversations')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => [
+            {
+              id: 1,
+              subject: 'Venue Booking',
+              vendor_name: 'Rambagh Palace Decor',
+              customer_name: 'Aarav',
+              unread_count: 0,
+              last_message: 'Already discussed',
+            },
+            {
+              id: 2,
+              subject: 'Urgent Sound Check',
+              vendor_name: 'Virasat Live',
+              customer_name: 'Aarav',
+              unread_count: 3,
+              last_message: 'Need final playlist',
+            },
+          ],
+        });
+      }
+      if (url.includes('/messages') && init?.method === 'POST') {
+        return Promise.resolve({
+          ok: true,
+          status: 201,
+          json: async () => ({
+            id: 99,
+            conversation_id: 1,
+            sender_id: 1,
+            sender_name: 'Aarav',
+            content: 'Fast Ctrl+Enter reply',
+            created_at: new Date().toISOString(),
+          }),
+        });
+      }
+      if (url.includes('/messages')) {
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <MessagesPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Venue Booking').length).toBeGreaterThan(0);
+    });
+    expect(screen.getByText('Urgent Sound Check')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Unread Only/i }));
+    expect(screen.getByText('Urgent Sound Check')).toBeInTheDocument();
+    expect(screen.getAllByText('Venue Booking')).toHaveLength(1); // sidebar item hidden, only chat pane header stays
+
+    const composer = screen.getByPlaceholderText('Type a message...');
+    fireEvent.change(composer, { target: { value: 'Fast Ctrl+Enter reply' } });
+    fireEvent.keyDown(composer, { key: 'Enter', ctrlKey: true });
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/conversations/1/messages'),
+        expect.objectContaining({ method: 'POST' })
+      );
+    });
+  });
 });
