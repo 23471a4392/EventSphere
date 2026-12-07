@@ -1695,4 +1695,52 @@ describe('EventSphere UI Components', () => {
     fireEvent.click(screen.getByRole('button', { name: /Export My Profile/i }));
     expect(createObjectUrlSpy).toHaveBeenCalled();
   });
+
+  it('displays budget overrun warning and Print Brief button on EventPlannerPage', async () => {
+    const printSpy = vi.fn();
+    Object.defineProperty(window, 'print', { value: printSpy, configurable: true });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/events')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => [
+              {
+                id: 1,
+                title: 'Royal Udaipur Sangeet',
+                event_type: 'Wedding',
+                event_date: '2027-02-14',
+                city: 'Udaipur',
+                guest_count: 250,
+                total_budget: 500000,
+                allocated_total: 625000,
+                checklist_items: [],
+                guests: [],
+              },
+            ],
+          });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <EventPlannerPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Royal Udaipur Sangeet')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(/Budget overrun/i);
+    fireEvent.click(screen.getByRole('button', { name: /Print Brief/i }));
+    expect(printSpy).toHaveBeenCalled();
+  });
 });
