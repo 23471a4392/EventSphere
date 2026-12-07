@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarCheck, Check, Download, FileText, History, Mail, Phone, Search, X, XCircle } from 'lucide-react';
+import { CalendarCheck, Check, Download, FileText, History, Mail, MessageSquarePlus, Phone, Search, X, XCircle } from 'lucide-react';
 import { api, formatCurrency } from '../../api/client';
 import { Booking } from '../../types';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -18,6 +18,9 @@ export function VendorBookingsPage() {
   const [loading, setLoading] = useState(true);
 
   const [detailTarget, setDetailTarget] = useState<Booking | null>(null);
+  const [noteTarget, setNoteTarget] = useState<Booking | null>(null);
+  const [noteDraft, setNoteDraft] = useState('');
+  const [savingNote, setSavingNote] = useState(false);
   const [rejectTarget, setRejectTarget] = useState<Booking | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [updatingId, setUpdatingId] = useState<number | null>(null);
@@ -47,6 +50,25 @@ export function VendorBookingsPage() {
       notify(err.message || 'Status update failed.', 'error');
     } finally {
       setUpdatingId(null);
+    }
+  };
+
+  const submitCoordinationNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!noteTarget || !noteDraft.trim()) return;
+    setSavingNote(true);
+    try {
+      const updated = await api.post<Booking>(`/bookings/${noteTarget.id}/notes`, {
+        note: noteDraft.trim(),
+      });
+      setBookings((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+      notify('Coordination note added to booking timeline.', 'success');
+      setNoteTarget(null);
+      setNoteDraft('');
+    } catch (err: any) {
+      notify(err.message || 'Could not save coordination note.', 'error');
+    } finally {
+      setSavingNote(false);
     }
   };
 
@@ -260,6 +282,16 @@ export function VendorBookingsPage() {
                   >
                     <History className="h-3.5 w-3.5" /> Timeline
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNoteTarget(b);
+                      setNoteDraft('');
+                    }}
+                    className="btn-secondary px-3 py-1.5 text-xs"
+                  >
+                    <MessageSquarePlus className="h-3.5 w-3.5" /> Add Note
+                  </button>
                 </div>
                 <span className="text-[11px] text-charcoal-400">
                   Demo Payment: <strong className="capitalize">{b.payment_simulation_status.replace('_', ' ')}</strong>
@@ -348,6 +380,47 @@ export function VendorBookingsPage() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Coordination Note Modal */}
+      {noteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/55 p-4 backdrop-blur-sm">
+          <form
+            onSubmit={submitCoordinationNote}
+            className="luxury-card w-full max-w-md space-y-4 rounded-2xl p-6 shadow-elevated"
+          >
+            <div className="flex items-center justify-between border-b border-ivory-200 pb-3">
+              <h3 className="font-display text-2xl font-bold text-charcoal">
+                Add Timeline Note — {noteTarget.booking_code}
+              </h3>
+              <button type="button" onClick={() => setNoteTarget(null)} aria-label="Close note modal">
+                <X className="h-4 w-4 text-charcoal-500" />
+              </button>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-charcoal">
+                Coordination Note for {noteTarget.customer_name} *
+              </label>
+              <textarea
+                rows={3}
+                required
+                minLength={2}
+                value={noteDraft}
+                onChange={(e) => setNoteDraft(e.target.value)}
+                placeholder="Share setup schedule, venue gate instructions, or milestone checklist update..."
+                className="luxury-input text-xs"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setNoteTarget(null)} className="btn-secondary text-xs">
+                Cancel
+              </button>
+              <button type="submit" disabled={savingNote} className="btn-primary text-xs">
+                {savingNote ? 'Posting...' : 'Save Note'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>
