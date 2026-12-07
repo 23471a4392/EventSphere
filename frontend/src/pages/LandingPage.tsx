@@ -12,7 +12,7 @@ import {
   Star,
   X,
 } from 'lucide-react';
-import { api, resolveAssetUrl } from '../api/client';
+import { api, formatCurrency, resolveAssetUrl } from '../api/client';
 import { Category, VendorCard as VendorCardType } from '../types';
 import { VendorCard } from '../components/VendorCard';
 import { useAuth } from '../context/AuthContext';
@@ -32,6 +32,9 @@ export function LandingPage() {
     completed_celebrations: number;
     announcement_banner?: string | null;
   } | null>(null);
+  const [cityHubs, setCityHubs] = useState<
+    Array<{ city: string; vendor_count: number; verified_count: number; avg_starting_price: number }>
+  >([]);
   const [loading, setLoading] = useState(true);
   const [dismissedBanner, setDismissedBanner] = useState<string>(() => {
     try {
@@ -56,11 +59,13 @@ export function LandingPage() {
       api.get<Category[]>('/categories'),
       api.get<{ items: VendorCardType[] }>('/vendors?featured_only=true&limit=6'),
       api.get<any>('/public/overview'),
+      api.get<{ cities: Array<{ city: string; vendor_count: number; verified_count: number; avg_starting_price: number }> }>('/public/stats').catch(() => ({ cities: [] })),
     ])
-      .then(([cats, vRes, ov]) => {
+      .then(([cats, vRes, ov, pubStats]) => {
         setCategories(cats);
         setFeaturedVendors(vRes.items);
         setOverview(ov);
+        setCityHubs(pubStats?.cities || []);
       })
       .finally(() => setLoading(false));
 
@@ -306,6 +311,47 @@ export function LandingPage() {
           </div>
         </div>
       </section>
+
+      {/* Regional Celebration Hubs */}
+      {cityHubs.length > 0 && (
+        <section className="mx-auto max-w-7xl px-4 pt-12 sm:px-6">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <span className="text-xs font-semibold uppercase tracking-widest text-burgundy">
+                Destination Network
+              </span>
+              <h2 className="font-display mt-1 text-3xl font-bold text-charcoal">
+                Regional Celebration Hubs
+              </h2>
+            </div>
+            <Link to="/vendors" className="text-xs font-semibold text-burgundy hover:underline">
+              Browse All Cities →
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+            {cityHubs.slice(0, 6).map((hub) => (
+              <Link
+                key={hub.city}
+                to={`/vendors?location=${encodeURIComponent(hub.city)}`}
+                className="luxury-card group rounded-xl p-4 transition-all hover:border-burgundy"
+              >
+                <div className="flex items-center justify-between">
+                  <MapPin className="h-4 w-4 text-burgundy" />
+                  <span className="rounded-full bg-gold-50 px-2 py-0.5 text-[10px] font-semibold text-burgundy">
+                    {hub.vendor_count} studios
+                  </span>
+                </div>
+                <h3 className="font-display mt-2 text-lg font-bold text-charcoal group-hover:text-burgundy">
+                  {hub.city}
+                </h3>
+                <p className="mt-0.5 text-[11px] text-charcoal-500">
+                  {hub.verified_count} verified • avg {formatCurrency(hub.avg_starting_price)}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Recently Viewed (if customer has history) */}
       {recentlyViewed.length > 0 && (

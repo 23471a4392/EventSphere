@@ -2055,4 +2055,53 @@ describe('EventSphere UI Components', () => {
       );
     });
   });
+
+  it('renders Regional Celebration Hubs city spotlight cards on LandingPage', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/public/stats')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              cities: [
+                { city: 'Udaipur', vendor_count: 6, verified_count: 5, avg_starting_price: 95000 },
+                { city: 'Jaipur', vendor_count: 4, verified_count: 4, avg_starting_price: 82000 },
+              ],
+              top_categories: [],
+            }),
+          });
+        }
+        if (url.includes('/vendors')) {
+          return Promise.resolve({ ok: true, status: 200, json: async () => ({ items: [] }) });
+        }
+        if (url.includes('/public/overview')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({ approved_vendors: 15, verified_vendors: 14, categories_count: 15, completed_celebrations: 10 }),
+          });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <LandingPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Regional Celebration Hubs')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Udaipur')).toBeInTheDocument();
+    expect(screen.getByText('6 studios')).toBeInTheDocument();
+    expect(screen.getByText('Jaipur')).toBeInTheDocument();
+  });
 });
