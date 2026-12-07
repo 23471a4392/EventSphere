@@ -755,6 +755,53 @@ def set_availability_range(
     return {"message": f"Updated {updated} calendar date(s)."}
 
 
+@router.get("/{vendor_id}/availability")
+def get_public_vendor_availability(
+    vendor_id: int,
+    from_date: Optional[date] = None,
+    to_date: Optional[date] = None,
+    db: Session = Depends(get_db),
+):
+    """Return lightweight upcoming blocked/booked dates for an approved vendor."""
+    vp = (
+        db.query(VendorProfile)
+        .filter(VendorProfile.id == vendor_id, VendorProfile.approval_status == "approved")
+        .first()
+    )
+    if not vp:
+        raise HTTPException(status_code=404, detail="Approved vendor not found.")
+
+    start = from_date or date.today()
+    avail_q = db.query(Availability).filter(
+        Availability.vendor_id == vp.id,
+        Availability.date >= start,
+        Availability.status.in_(["blocked", "booked"]),
+    )
+    booking_q = db.query(Booking).filter(
+        Booking.vendor_id == vp.id,
+        Booking.event_date >= start,
+        Booking.status.in_(["Confirmed", "In Progress"]),
+    )
+    if to_date:
+        avail_q = avail_q.filter(Availability.date <= to_date)
+        booking_q = booking_q.filter(Booking.event_date <= to_date)
+
+    by_date = {}
+    for slot in avail_q.order_by(Availability.date.asc()).all():
+        iso = slot.date.isoformat()
+        by_date[iso] = {"date": iso, "status": slot.status, "note": slot.note}
+    for bk in booking_q.order_by(Booking.event_date.asc()).all():
+        iso = bk.event_date.isoformat()
+        by_date.setdefault(iso, {"date": iso, "status": "booked", "note": "Confirmed reservation"})
+
+    dates_list = [by_date[k] for k in sorted(by_date.keys())]
+    return {
+        "vendor_id": vp.id,
+        "business_name": vp.business_name,
+        "unavailable_dates": dates_list,
+    }
+
+
 @router.get("/{vendor_id_or_slug}", response_model=VendorDetailOut)
 def get_vendor_detail(
     vendor_id_or_slug: str,
