@@ -31,6 +31,7 @@ import { FavoritesPage } from '../pages/FavoritesPage';
 import { CategoriesPage } from '../pages/CategoriesPage';
 import { AdminModerationPage } from '../pages/admin/AdminModerationPage';
 import { VendorProfilePage } from '../pages/vendor/VendorProfilePage';
+import { ReviewsPage } from '../pages/ReviewsPage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -1342,5 +1343,64 @@ describe('EventSphere UI Components', () => {
       expect(screen.getByText('Studio Readiness')).toBeInTheDocument();
       expect(screen.getByText('100%')).toBeInTheDocument();
     });
+  });
+
+  it('filters submitted customer reviews in ReviewsPage', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/reviews/my')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => [
+              {
+                id: 1,
+                vendor_id: 1,
+                customer_id: 2,
+                customer_name: 'Ananya',
+                rating: 5,
+                title: 'Unforgettable Wedding Album',
+                comment: 'Worth every moment.',
+                is_hidden: false,
+                is_reported: false,
+                created_at: '2026-12-01T00:00:00Z',
+              },
+              {
+                id: 2,
+                vendor_id: 2,
+                customer_id: 2,
+                customer_name: 'Ananya',
+                rating: 3,
+                title: 'Delayed Soundcheck',
+                comment: 'DJ setup started 30 min late.',
+                is_hidden: false,
+                is_reported: false,
+                created_at: '2026-12-01T00:00:00Z',
+              },
+            ],
+          });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <ReviewsPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Unforgettable Wedding Album')).toBeInTheDocument();
+      expect(screen.getByText('Delayed Soundcheck')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '5★' }));
+    expect(screen.queryByText('Delayed Soundcheck')).not.toBeInTheDocument();
   });
 });
