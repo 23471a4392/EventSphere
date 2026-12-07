@@ -134,6 +134,7 @@ def get_admin_dashboard(
 def admin_list_vendors(
     q: Optional[str] = None,
     status: Optional[str] = None,
+    verified_only: bool = False,
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=15, ge=1, le=100),
     current_user: User = Depends(require_role("admin")),
@@ -147,14 +148,23 @@ def admin_list_vendors(
         )
     if status and status != "all":
         query = query.filter(VendorProfile.approval_status == status)
+    if verified_only:
+        query = query.filter(VendorProfile.is_verified == True)
 
     total = query.count()
     items = query.order_by(VendorProfile.created_at.desc()).offset((page - 1) * limit).limit(limit).all()
+
+    all_statuses = db.query(VendorProfile.approval_status).all()
+    status_counts = {"all": len(all_statuses), "pending": 0, "approved": 0, "rejected": 0, "suspended": 0}
+    for (st,) in all_statuses:
+        status_counts[st] = status_counts.get(st, 0) + 1
+
     return {
         "items": [_vendor_to_card(v) for v in items],
         "total": total,
         "page": page,
         "total_pages": max(1, (total + limit - 1) // limit),
+        "status_counts": status_counts,
     }
 
 
