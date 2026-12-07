@@ -29,6 +29,7 @@ import { VendorQuotationsPage } from '../pages/vendor/VendorQuotationsPage';
 import { VendorBookingsPage } from '../pages/vendor/VendorBookingsPage';
 import { FavoritesPage } from '../pages/FavoritesPage';
 import { CategoriesPage } from '../pages/CategoriesPage';
+import { AdminModerationPage } from '../pages/admin/AdminModerationPage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -1222,5 +1223,70 @@ describe('EventSphere UI Components', () => {
     fireEvent.change(screen.getByPlaceholderText('Search category...'), { target: { value: 'Bridal' } });
     expect(screen.getByText('Bridal Makeup')).toBeInTheDocument();
     expect(screen.queryByText('Wedding Photography')).not.toBeInTheDocument();
+  });
+
+  it('filters moderation reports and platform reviews in AdminModerationPage', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/admin/reports')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              reports: [
+                {
+                  id: 1,
+                  target_type: 'review',
+                  target_id: 9,
+                  status: 'open',
+                  reason: 'Spam links in text',
+                  reporter_name: 'Arjun',
+                },
+                {
+                  id: 2,
+                  target_type: 'vendor',
+                  target_id: 4,
+                  status: 'resolved',
+                  reason: 'Resolved inquiry',
+                  reporter_name: 'Meera',
+                },
+              ],
+              reviews: [
+                {
+                  id: 9,
+                  customer_name: 'Riya',
+                  vendor_name: 'Atelier Lumière',
+                  rating: 5,
+                  comment: 'Luminous wedding photos',
+                  is_reported: true,
+                  is_hidden: false,
+                },
+              ],
+              audit_log: [],
+            }),
+          });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({ items: [], total: 0, total_pages: 1 }) });
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <AdminModerationPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Spam links in text')).toBeInTheDocument();
+      expect(screen.getByText('Resolved inquiry')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+    expect(screen.queryByText('Resolved inquiry')).not.toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Eye, EyeOff, Search, ShieldCheck } from 'lucide-react';
 import { api } from '../../api/client';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -8,6 +8,27 @@ export function AdminModerationPage() {
   const { notify } = useMarketplace();
   const [reports, setReports] = useState<any[]>([]);
   const [reviews, setReviews] = useState<any[]>([]);
+  const [reportFilter, setReportFilter] = useState<'all' | 'open' | 'resolved' | 'dismissed'>('all');
+  const [reviewQuery, setReviewQuery] = useState('');
+  const [reportedOnly, setReportedOnly] = useState(false);
+
+  const visibleReports = useMemo(
+    () => (reportFilter === 'all' ? reports : reports.filter((r) => r.status === reportFilter)),
+    [reports, reportFilter]
+  );
+
+  const visibleReviews = useMemo(() => {
+    const q = reviewQuery.trim().toLowerCase();
+    return reviews.filter((rev) => {
+      if (reportedOnly && !rev.is_reported) return false;
+      if (!q) return true;
+      return (
+        (rev.customer_name || '').toLowerCase().includes(q) ||
+        (rev.vendor_name || '').toLowerCase().includes(q) ||
+        (rev.comment || '').toLowerCase().includes(q)
+      );
+    });
+  }, [reviews, reviewQuery, reportedOnly]);
   const [auditLog, setAuditLog] = useState<any[]>([]);
   const [auditQuery, setAuditQuery] = useState('');
   const [auditType, setAuditType] = useState('all');
@@ -87,14 +108,32 @@ export function AdminModerationPage() {
         <div className="space-y-7">
           {/* Reports */}
           <section className="luxury-card rounded-2xl p-5">
-            <h2 className="font-display mb-3 text-2xl font-bold text-charcoal">
-              Submitted Reports ({reports.length})
-            </h2>
-            {reports.length === 0 ? (
-              <p className="text-xs text-charcoal-500">No reports filed.</p>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-display text-2xl font-bold text-charcoal">
+                Submitted Reports ({visibleReports.length})
+              </h2>
+              <div className="flex flex-wrap gap-1.5">
+                {(['all', 'open', 'resolved', 'dismissed'] as const).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setReportFilter(st)}
+                    className={`rounded-full border px-3 py-1 text-xs font-medium capitalize ${
+                      reportFilter === st
+                        ? 'border-burgundy bg-burgundy text-ivory-50'
+                        : 'border-[#dfd2be] bg-ivory-50 text-charcoal-600'
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {visibleReports.length === 0 ? (
+              <p className="text-xs text-charcoal-500">No reports matching this status.</p>
             ) : (
               <div className="space-y-3">
-                {reports.map((r) => (
+                {visibleReports.map((r) => (
                   <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ivory-200 bg-ivory p-3.5 text-xs">
                     <div>
                       <div className="flex items-center gap-2">
@@ -123,9 +162,34 @@ export function AdminModerationPage() {
 
           {/* Reviews Moderation */}
           <section className="luxury-card rounded-2xl p-5">
-            <h2 className="font-display mb-3 text-2xl font-bold text-charcoal">Platform Reviews</h2>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-display text-2xl font-bold text-charcoal">
+                Platform Reviews ({visibleReviews.length})
+              </h2>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-charcoal">
+                  <input
+                    type="checkbox"
+                    checked={reportedOnly}
+                    onChange={(e) => setReportedOnly(e.target.checked)}
+                    className="accent-burgundy"
+                  />
+                  Reported Only
+                </label>
+                <div className="relative w-56">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-charcoal-400" />
+                  <input
+                    type="search"
+                    value={reviewQuery}
+                    onChange={(e) => setReviewQuery(e.target.value)}
+                    placeholder="Search reviewer, studio..."
+                    className="luxury-input pl-8 text-xs"
+                  />
+                </div>
+              </div>
+            </div>
             <div className="space-y-2.5">
-              {reviews.map((rev) => (
+              {visibleReviews.map((rev) => (
                 <div key={rev.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ivory-200 bg-ivory p-3 text-xs">
                   <div>
                     <p className="font-semibold text-charcoal">
