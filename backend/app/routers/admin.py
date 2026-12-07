@@ -1,4 +1,5 @@
 import csv
+from datetime import date
 from io import StringIO
 import re
 from typing import List, Optional
@@ -317,6 +318,8 @@ def admin_delete_category(
 def admin_list_bookings(
     status: Optional[str] = None,
     q: Optional[str] = None,
+    date_from: Optional[date] = None,
+    date_to: Optional[date] = None,
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=20, ge=1, le=100),
     current_user: User = Depends(require_role("admin")),
@@ -327,17 +330,28 @@ def admin_list_bookings(
     )
     if status and status != "All":
         query = query.filter(Booking.status == status)
+    if date_from:
+        query = query.filter(Booking.event_date >= date_from)
+    if date_to:
+        query = query.filter(Booking.event_date <= date_to)
     if q:
         term = f"%{q.strip()}%"
         query = query.filter((Booking.booking_code.ilike(term)) | (Booking.event_type.ilike(term)) | (Booking.event_location.ilike(term)))
 
     total = query.count()
     items = query.order_by(Booking.created_at.desc()).offset((page - 1) * limit).limit(limit).all()
+
+    all_rows = db.query(Booking.status).all()
+    status_counts = {"All": len(all_rows)}
+    for (st,) in all_rows:
+        status_counts[st] = status_counts.get(st, 0) + 1
+
     return {
         "items": [_booking_to_out(b, db) for b in items],
         "total": total,
         "page": page,
         "total_pages": max(1, (total + limit - 1) // limit),
+        "status_counts": status_counts,
     }
 
 
