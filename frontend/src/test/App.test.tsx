@@ -35,6 +35,7 @@ import { ReviewsPage } from '../pages/ReviewsPage';
 import { BookingRequestPage } from '../pages/BookingRequestPage';
 import { LandingPage } from '../pages/LandingPage';
 import { VendorDetailPage } from '../pages/VendorDetailPage';
+import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -1599,5 +1600,73 @@ describe('EventSphere UI Components', () => {
     });
     expect(screen.queryByText('Elopement Story')).not.toBeInTheDocument();
     expect(screen.getByText('Royal Three-Day Cinema')).toBeInTheDocument();
+  });
+
+  it('quick-approves pending vendor registration directly from AdminDashboardPage', async () => {
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url.includes('/admin/dashboard')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            stats: {
+              total_users: 25,
+              total_customers: 8,
+              active_vendors: 14,
+              pending_vendor_approvals: 1,
+              total_bookings: 18,
+              booking_conversion_rate: 72,
+              platform_revenue_simulation: 1200000,
+              commission_rate_pct: 10,
+              simulated_commission_revenue: 120000,
+              open_reports: 0,
+            },
+            popular_categories: [],
+            booking_trends: [],
+            booking_status_breakdown: [],
+            recent_registrations: [],
+          }),
+        });
+      }
+      if (url.includes('/admin/vendors?status=pending')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [
+              {
+                id: 99,
+                business_name: 'Saffron & Silk Decor',
+                city: 'Jaipur',
+                starting_price: 95000,
+              },
+            ],
+          }),
+        });
+      }
+      if (url.includes('/admin/vendors/99/approval') && init?.method === 'PATCH') {
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({ approval_status: 'approved' }) });
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <AdminDashboardPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Saffron & Silk Decor')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve Studio' }));
+    await waitFor(() => {
+      expect(screen.queryByText('Saffron & Silk Decor')).not.toBeInTheDocument();
+    });
   });
 });
