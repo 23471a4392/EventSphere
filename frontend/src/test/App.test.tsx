@@ -25,6 +25,7 @@ import { NotificationsPage } from '../pages/NotificationsPage';
 import { VendorReviewsPage } from '../pages/vendor/VendorReviewsPage';
 import { VendorAvailabilityPage } from '../pages/vendor/VendorAvailabilityPage';
 import { AdminCategoriesPage } from '../pages/admin/AdminCategoriesPage';
+import { VendorQuotationsPage } from '../pages/vendor/VendorQuotationsPage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -960,6 +961,75 @@ describe('EventSphere UI Components', () => {
         expect.stringContaining('/admin/categories/1'),
         expect.objectContaining({ method: 'PUT' })
       );
+    });
+  });
+
+  it('filters VendorQuotationsPage and clones an existing proposal into builder modal', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/quotations/vendor')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => [
+              {
+                id: 5,
+                quotation_code: 'QT-2026-5001',
+                customer_id: 2,
+                customer_name: 'Ananya Kapoor',
+                vendor_id: 1,
+                vendor_name: 'Atelier Lumière',
+                vendor_city: 'Udaipur',
+                title: 'Heritage Palace Shoot',
+                event_type: 'Wedding',
+                subtotal: 120000,
+                discount_amount: 5000,
+                tax_rate: 18,
+                tax_amount: 20700,
+                total_amount: 135700,
+                status: 'Sent',
+                is_sample_data: false,
+                items: [
+                  {
+                    id: 1,
+                    item_name: '2-Day Editorial Coverage',
+                    description: 'Full crew',
+                    item_type: 'service',
+                    quantity: 1,
+                    unit_price: 120000,
+                    total_price: 120000,
+                    is_selected: true,
+                  },
+                ],
+                created_at: '2026-12-01T00:00:00Z',
+                updated_at: '2026-12-01T00:00:00Z',
+              },
+            ],
+          });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <VendorQuotationsPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Heritage Palace Shoot')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Clone/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Prepare Custom Quotation')).toBeInTheDocument();
+      expect(screen.getByDisplayValue('Heritage Palace Shoot (Copy)')).toBeInTheDocument();
     });
   });
 });
