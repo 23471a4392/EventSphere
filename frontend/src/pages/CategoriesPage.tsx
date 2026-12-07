@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Compass, Search } from 'lucide-react';
+import { ArrowRight, Compass } from 'lucide-react';
 import { api, resolveAssetUrl } from '../api/client';
+import { ClearableSearchInput } from '../components/ClearableSearchInput';
+import { CardSkeleton } from '../components/CardSkeleton';
 import { Category } from '../types';
 
 export function CategoriesPage() {
@@ -54,16 +56,13 @@ export function CategoriesPage() {
             <strong className="text-charcoal">{categories.length}</strong> specialties
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-60">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-charcoal-400" />
-              <input
-                type="search"
-                value={searchQ}
-                onChange={(e) => setSearchQ(e.target.value)}
-                placeholder="Search category..."
-                className="luxury-input pl-8 text-xs"
-              />
-            </div>
+            <ClearableSearchInput
+              value={searchQ}
+              onChange={setSearchQ}
+              placeholder="Search category..."
+              ariaLabel="Search categories"
+              className="w-60"
+            />
             <select
               aria-label="Sort categories"
               value={sortBy}
@@ -79,11 +78,7 @@ export function CategoriesPage() {
       )}
 
       {loading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 9 }).map((_, idx) => (
-            <div key={idx} className="h-56 animate-pulse rounded-xl bg-ivory-200" />
-          ))}
-        </div>
+        <CardSkeleton count={9} />
       ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {visibleCategories.map((cat) => (
