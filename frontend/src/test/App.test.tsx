@@ -20,6 +20,7 @@ import { VendorPackagesPage } from '../pages/vendor/VendorPackagesPage';
 import { MyBookingsPage } from '../pages/MyBookingsPage';
 import { Layout } from '../components/Layout';
 import { MessagesPage } from '../pages/MessagesPage';
+import { AdminSettingsPage } from '../pages/admin/AdminSettingsPage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -605,5 +606,47 @@ describe('EventSphere UI Components', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Check Date Availability' }));
     const input = screen.getByPlaceholderText('Type a message...') as HTMLInputElement;
     expect(input.value).toContain('celebration');
+  });
+
+  it('previews announcement banner live in AdminSettingsPage', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/admin/settings')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => [
+              {
+                key: 'announcement_banner',
+                value: 'Winter Wedding Showcase 2026 Live',
+                description: 'Homepage announcement strip',
+              },
+              {
+                key: 'platform_commission_rate',
+                value: '10',
+                description: 'Commission rate %',
+              },
+            ],
+          });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <AdminSettingsPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Live Homepage Banner Preview')).toBeInTheDocument();
+      expect(screen.getByText('Winter Wedding Showcase 2026 Live')).toBeInTheDocument();
+    });
   });
 });
