@@ -34,6 +34,7 @@ import { VendorProfilePage } from '../pages/vendor/VendorProfilePage';
 import { ReviewsPage } from '../pages/ReviewsPage';
 import { BookingRequestPage } from '../pages/BookingRequestPage';
 import { LandingPage } from '../pages/LandingPage';
+import { VendorDetailPage } from '../pages/VendorDetailPage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -1511,5 +1512,92 @@ describe('EventSphere UI Components', () => {
     expect(
       screen.queryByText('Autumn Wedding Showcase Now Open Across Udaipur & Jaipur')
     ).not.toBeInTheDocument();
+  });
+
+  it('filters packages by deliverable keyword and copies studio link on VendorDetailPage', async () => {
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: writeTextMock },
+      configurable: true,
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/vendors/1')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              id: 1,
+              business_name: 'Atelier Lumière',
+              tagline: 'Fine-Art Editorial Coverage',
+              description: 'Editorial photography collective.',
+              city: 'Udaipur',
+              state: 'Rajasthan',
+              starting_price: 80000,
+              max_capacity: 400,
+              years_experience: 8,
+              average_rating: 4.9,
+              total_reviews: 24,
+              completed_bookings_count: 15,
+              is_verified: true,
+              is_featured: true,
+              is_sample_data: true,
+              categories: [{ id: 1, name: 'Photography', slug: 'photography' }],
+              packages: [
+                {
+                  id: 1,
+                  vendor_id: 1,
+                  name: 'Elopement Story',
+                  price: 80000,
+                  deliverables: ['Candid Gallery', 'Fine Print Box'],
+                  is_popular: false,
+                  is_active: true,
+                },
+                {
+                  id: 2,
+                  vendor_id: 1,
+                  name: 'Royal Three-Day Cinema',
+                  price: 220000,
+                  deliverables: ['Drone Reel', '3-Day Crew'],
+                  is_popular: true,
+                  is_active: true,
+                },
+              ],
+              services: [],
+              portfolio_images: [],
+              availability: [],
+              reviews: [],
+            }),
+          });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      })
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/vendors/1']}>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <Routes>
+              <Route path="/vendors/:id" element={<VendorDetailPage />} />
+            </Routes>
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Elopement Story')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Share Link/i }));
+    expect(writeTextMock).toHaveBeenCalled();
+
+    fireEvent.change(screen.getByPlaceholderText(/Filter packages or deliverables/i), {
+      target: { value: 'Drone' },
+    });
+    expect(screen.queryByText('Elopement Story')).not.toBeInTheDocument();
+    expect(screen.getByText('Royal Three-Day Cinema')).toBeInTheDocument();
   });
 });
