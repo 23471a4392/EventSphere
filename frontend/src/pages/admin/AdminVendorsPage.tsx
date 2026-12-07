@@ -9,7 +9,9 @@ import { useMarketplace } from '../../context/MarketplaceContext';
 export function AdminVendorsPage() {
   const { notify } = useMarketplace();
   const [vendors, setVendors] = useState<VendorCard[]>([]);
+  const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
   const [statusFilter, setStatusFilter] = useState('all');
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -25,19 +27,23 @@ export function AdminVendorsPage() {
     setLoading(true);
     const params = new URLSearchParams({ page: String(page), limit: '15' });
     if (statusFilter !== 'all') params.set('status', statusFilter);
+    if (verifiedOnly) params.set('verified_only', 'true');
     if (q.trim()) params.set('q', q.trim());
     api
-      .get<{ items: VendorCard[]; total_pages: number }>(`/admin/vendors?${params.toString()}`)
+      .get<{ items: VendorCard[]; total_pages: number; status_counts?: Record<string, number> }>(
+        `/admin/vendors?${params.toString()}`
+      )
       .then((res) => {
         setVendors(res.items);
         setTotalPages(res.total_pages);
+        if (res.status_counts) setStatusCounts(res.status_counts);
       })
       .finally(() => setLoading(false));
   };
 
   useEffect(() => {
     load();
-  }, [statusFilter, q, page]);
+  }, [statusFilter, verifiedOnly, q, page]);
 
   const updateApproval = async (
     vendorId: number,
@@ -77,7 +83,7 @@ export function AdminVendorsPage() {
       </div>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {['all', 'pending', 'approved', 'rejected', 'suspended'].map((st) => (
             <button
               key={st}
@@ -87,9 +93,18 @@ export function AdminVendorsPage() {
                 statusFilter === st ? 'border-burgundy bg-burgundy text-ivory-50' : 'border-[#dfd2be] bg-ivory-50'
               }`}
             >
-              {st}
+              {st}{statusCounts[st] !== undefined ? ` (${statusCounts[st]})` : ''}
             </button>
           ))}
+          <label className="ml-2 flex cursor-pointer items-center gap-1.5 text-xs font-medium text-charcoal">
+            <input
+              type="checkbox"
+              checked={verifiedOnly}
+              onChange={(e) => { setVerifiedOnly(e.target.checked); setPage(1); }}
+              className="accent-burgundy"
+            />
+            Verified Only
+          </label>
         </div>
         <div className="relative w-64">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-charcoal-400" />
