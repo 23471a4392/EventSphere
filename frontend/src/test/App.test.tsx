@@ -1893,4 +1893,81 @@ describe('EventSphere UI Components', () => {
     });
     expect(screen.getByText('4.8 ★')).toBeInTheDocument();
   });
+
+  it('opens Extend Expiry modal and submits PATCH /quotations/:id/extend on VendorQuotationsPage', async () => {
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url.includes('/quotations/vendor')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => [
+            {
+              id: 41,
+              quotation_code: 'QT-2026-EXT1',
+              title: 'Sangeet Lighting Design',
+              customer_name: 'Aarav',
+              status: 'Expired',
+              subtotal: 100000,
+              discount_amount: 0,
+              tax_rate: 18,
+              tax_amount: 18000,
+              total_amount: 118000,
+              expiry_date: '2026-01-01',
+              items: [],
+            },
+          ],
+        });
+      }
+      if (url.includes('/quotations/41/extend') && init?.method === 'PATCH') {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 41,
+            quotation_code: 'QT-2026-EXT1',
+            title: 'Sangeet Lighting Design',
+            customer_name: 'Aarav',
+            status: 'Sent',
+            subtotal: 100000,
+            discount_amount: 0,
+            tax_rate: 18,
+            tax_amount: 18000,
+            total_amount: 118000,
+            expiry_date: '2099-06-30',
+            items: [],
+          }),
+        });
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <VendorQuotationsPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Sangeet Lighting Design')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Extend Expiry/i }));
+    fireEvent.change(screen.getByLabelText('New Expiry Date'), {
+      target: { value: '2099-06-30' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Extension/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/quotations/41/extend'),
+        expect.objectContaining({ method: 'PATCH' })
+      );
+    });
+    expect(screen.getByText('Expiry: 2099-06-30')).toBeInTheDocument();
+  });
 });

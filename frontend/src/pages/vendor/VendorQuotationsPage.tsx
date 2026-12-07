@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Copy, Download, FileText, Plus, Search, Send, Trash2, X } from 'lucide-react';
+import { CalendarClock, Copy, Download, FileText, Plus, Search, Send, Trash2, X } from 'lucide-react';
 import { api, formatCurrency } from '../../api/client';
 import { Booking, Quotation } from '../../types';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -39,6 +39,35 @@ export function VendorQuotationsPage() {
     });
   }, [quotations, statusFilter, searchQ]);
   const [submitting, setSubmitting] = useState(false);
+  const [extendTarget, setExtendTarget] = useState<Quotation | null>(null);
+  const [extendDate, setExtendDate] = useState('');
+  const [extendNote, setExtendNote] = useState('');
+  const [extending, setExtending] = useState(false);
+
+  const openExtendModal = (q: Quotation) => {
+    setExtendTarget(q);
+    setExtendDate(q.expiry_date || '');
+    setExtendNote('');
+  };
+
+  const handleExtendSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!extendTarget || !extendDate) return;
+    setExtending(true);
+    try {
+      const updated = await api.patch<Quotation>(`/quotations/${extendTarget.id}/extend`, {
+        new_expiry_date: extendDate,
+        note: extendNote || undefined,
+      });
+      setQuotations((prev) => prev.map((q) => (q.id === updated.id ? updated : q)));
+      notify('Quotation validity extended and client notified.', 'success');
+      setExtendTarget(null);
+    } catch (err: any) {
+      notify(err.message || 'Could not extend quotation validity.', 'error');
+    } finally {
+      setExtending(false);
+    }
+  };
 
   // Builder form state
   const [bookingId, setBookingId] = useState<string>(searchParams.get('booking') || '');
@@ -296,6 +325,15 @@ export function VendorQuotationsPage() {
                   >
                     <Download className="h-3 w-3" /> PDF
                   </button>
+                  {q.status !== 'Accepted' && q.status !== 'Declined' && (
+                    <button
+                      type="button"
+                      onClick={() => openExtendModal(q)}
+                      className="btn-secondary px-2.5 py-1 text-xs"
+                    >
+                      <CalendarClock className="h-3 w-3" /> Extend Expiry
+                    </button>
+                  )}
                   {q.status === 'Draft' && (
                     <button type="button" onClick={() => sendDraft(q.id)} className="btn-forest px-3 py-1 text-xs">
                       <Send className="h-3 w-3" /> Send to Client
@@ -457,6 +495,54 @@ export function VendorQuotationsPage() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Extend Expiry Modal */}
+      {extendTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/55 p-4 backdrop-blur-sm">
+          <form
+            onSubmit={handleExtendSubmit}
+            className="luxury-card w-full max-w-md space-y-4 rounded-2xl p-6 shadow-elevated"
+          >
+            <div className="flex items-center justify-between border-b border-ivory-200 pb-3">
+              <h2 className="font-display text-xl font-bold text-charcoal">
+                Extend Validity — {extendTarget.quotation_code}
+              </h2>
+              <button type="button" onClick={() => setExtendTarget(null)} aria-label="Close modal">
+                <X className="h-5 w-5 text-charcoal-500" />
+              </button>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-charcoal">New Expiry Date *</label>
+              <input
+                type="date"
+                required
+                aria-label="New Expiry Date"
+                value={extendDate}
+                onChange={(e) => setExtendDate(e.target.value)}
+                className="luxury-input text-xs"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-charcoal">Note for Client</label>
+              <textarea
+                rows={2}
+                value={extendNote}
+                onChange={(e) => setExtendNote(e.target.value)}
+                placeholder="Optional validity extension note..."
+                className="luxury-input text-xs"
+              />
+            </div>
+            <div className="flex justify-end gap-2 border-t border-ivory-200 pt-3">
+              <button type="button" onClick={() => setExtendTarget(null)} className="btn-secondary text-xs">
+                Cancel
+              </button>
+              <button type="submit" disabled={extending} className="btn-primary text-xs">
+                {extending ? 'Saving...' : 'Confirm Extension'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>
