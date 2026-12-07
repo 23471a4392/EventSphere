@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Download, FileText, Plus, Send, Trash2, X } from 'lucide-react';
+import { Copy, Download, FileText, Plus, Search, Send, Trash2, X } from 'lucide-react';
 import { api, formatCurrency } from '../../api/client';
 import { Booking, Quotation } from '../../types';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -22,7 +22,22 @@ export function VendorQuotationsPage() {
   const [quotations, setQuotations] = useState<Quotation[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [searchQ, setSearchQ] = useState('');
   const [modalOpen, setModalOpen] = useState(Boolean(searchParams.get('booking')));
+
+  const visibleQuotations = useMemo(() => {
+    const qLower = searchQ.trim().toLowerCase();
+    return quotations.filter((item) => {
+      if (statusFilter !== 'All' && item.status !== statusFilter) return false;
+      if (!qLower) return true;
+      return (
+        item.quotation_code.toLowerCase().includes(qLower) ||
+        item.title.toLowerCase().includes(qLower) ||
+        item.customer_name.toLowerCase().includes(qLower)
+      );
+    });
+  }, [quotations, statusFilter, searchQ]);
   const [submitting, setSubmitting] = useState(false);
 
   // Builder form state
@@ -150,6 +165,31 @@ export function VendorQuotationsPage() {
     }
   };
 
+  const cloneQuotation = (q: Quotation) => {
+    setBookingId(q.booking_id ? String(q.booking_id) : '');
+    setCustomerId(String(q.customer_id));
+    setTitle(`${q.title} (Copy)`);
+    setEventType(q.event_type);
+    setEventDate(q.event_date || '');
+    setEventLocation(q.event_location || '');
+    setGuestCount(q.guest_count || 200);
+    setDiscountAmount(q.discount_amount || 0);
+    setTaxRate(q.tax_rate || 18);
+    setNotes(q.notes || '');
+    setItems(
+      q.items.length > 0
+        ? q.items.map((it) => ({
+            item_name: it.item_name,
+            description: it.description || '',
+            item_type: it.item_type,
+            quantity: it.quantity,
+            unit_price: it.unit_price,
+          }))
+        : [{ item_name: 'Primary Studio Service', description: '', item_type: 'service', quantity: 1, unit_price: 75000 }]
+    );
+    setModalOpen(true);
+  };
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[#e4d7c3] pb-5">
@@ -169,13 +209,48 @@ export function VendorQuotationsPage() {
         </button>
       </div>
 
+      {!loading && quotations.length > 0 && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-1.5">
+            {['All', 'Draft', 'Sent', 'Accepted', 'Declined', 'Expired'].map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`rounded-full border px-3 py-1 text-xs font-medium ${
+                  statusFilter === st
+                    ? 'border-burgundy bg-burgundy text-ivory-50'
+                    : 'border-[#dfd2be] bg-ivory-50 text-charcoal-600'
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+          <div className="relative w-64">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-charcoal-400" />
+            <input
+              type="search"
+              value={searchQ}
+              onChange={(e) => setSearchQ(e.target.value)}
+              placeholder="Search code, title, client..."
+              className="luxury-input pl-8 text-xs"
+            />
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <div className="h-44 animate-pulse rounded-xl bg-ivory-200" />
-      ) : quotations.length === 0 ? (
+      ) : visibleQuotations.length === 0 ? (
         <EmptyState
           icon={<FileText className="h-5 w-5" />}
-          title="No quotations created yet"
-          description="Create custom itemized quotations for incoming booking inquiries."
+          title={quotations.length === 0 ? 'No quotations created yet' : 'No matching quotations'}
+          description={
+            quotations.length === 0
+              ? 'Create custom itemized quotations for incoming booking inquiries.'
+              : 'Try clearing your filter or search term.'
+          }
           action={
             <button type="button" onClick={() => setModalOpen(true)} className="btn-primary text-xs">
               Create Quotation
@@ -184,7 +259,7 @@ export function VendorQuotationsPage() {
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {quotations.map((q) => (
+          {visibleQuotations.map((q) => (
             <div key={q.id} className="luxury-card rounded-xl p-5">
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -207,6 +282,13 @@ export function VendorQuotationsPage() {
               <div className="mt-3 flex items-center justify-between text-xs text-charcoal-500">
                 <span>Expiry: {q.expiry_date || 'None'}</span>
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => cloneQuotation(q)}
+                    className="btn-secondary px-2.5 py-1 text-xs"
+                  >
+                    <Copy className="h-3 w-3" /> Clone
+                  </button>
                   <button
                     type="button"
                     onClick={() => api.downloadFile(`/quotations/${q.id}/pdf`, `${q.quotation_code}.pdf`)}
