@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Calendar, ChevronLeft, ChevronRight, Lock } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Calendar, ChevronLeft, ChevronRight, Lock, Unlock } from 'lucide-react';
 import { api } from '../../api/client';
 import { AvailabilityEntry } from '../../types';
 import { useMarketplace } from '../../context/MarketplaceContext';
@@ -24,8 +24,22 @@ export function VendorAvailabilityPage() {
   }, []);
 
   const entryMap = new Map(entries.map((e) => [e.date, e]));
+  const todayIso = new Date().toISOString().split('T')[0];
+
+  const upcomingHolds = useMemo(
+    () =>
+      entries
+        .filter((e) => e.date >= todayIso && (e.status === 'blocked' || e.status === 'booked'))
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .slice(0, 8),
+    [entries, todayIso]
+  );
 
   const toggleDate = async (isoDate: string) => {
+    if (isoDate < todayIso) {
+      notify('Past calendar dates cannot be modified.', 'info');
+      return;
+    }
     const existing = entryMap.get(isoDate);
     if (existing?.status === 'booked') {
       notify('This date is locked by a confirmed booking.', 'info');
@@ -96,16 +110,30 @@ export function VendorAvailabilityPage() {
           <div className="mb-4 flex items-center justify-between">
             <button
               type="button"
+              aria-label="Previous month"
               onClick={() => setCurrentMonth(new Date(year, month - 1, 1))}
               className="btn-secondary px-2.5 py-1.5"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <h2 className="font-display text-2xl font-bold text-charcoal">
-              {currentMonth.toLocaleString('en-US', { month: 'long', year: 'numeric' })}
-            </h2>
+            <div className="flex items-center gap-3">
+              <h2 className="font-display text-2xl font-bold text-charcoal">
+                {currentMonth.toLocaleString('en-US', { month: 'long', year: 'numeric' })}
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  const now = new Date();
+                  setCurrentMonth(new Date(now.getFullYear(), now.getMonth(), 1));
+                }}
+                className="rounded-full border border-[#dfd2be] bg-ivory px-2.5 py-0.5 text-[11px] font-medium text-burgundy hover:border-burgundy"
+              >
+                Today
+              </button>
+            </div>
             <button
               type="button"
+              aria-label="Next month"
               onClick={() => setCurrentMonth(new Date(year, month + 1, 1))}
               className="btn-secondary px-2.5 py-1.5"
             >
@@ -125,6 +153,7 @@ export function VendorAvailabilityPage() {
               const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
               const entry = entryMap.get(iso);
               const status = entry?.status || 'available';
+              const isPast = iso < todayIso;
               return (
                 <button
                   key={iso}
@@ -136,6 +165,8 @@ export function VendorAvailabilityPage() {
                       ? 'border-forest bg-forest text-ivory-50 cursor-not-allowed'
                       : status === 'blocked'
                       ? 'border-burgundy bg-burgundy-50 text-burgundy hover:bg-burgundy-100'
+                      : isPast
+                      ? 'border-ivory-200 bg-ivory-200/40 text-charcoal-400'
                       : 'border-[#e5d9c6] bg-ivory hover:border-gold'
                   }`}
                 >
@@ -190,6 +221,44 @@ export function VendorAvailabilityPage() {
             <div className="flex items-center gap-2">
               <span className="h-3 w-3 rounded bg-forest" /> Booked (locked by confirmed reservation)
             </div>
+          </div>
+
+          <div className="luxury-card rounded-2xl p-5 text-xs space-y-2.5">
+            <h3 className="font-semibold uppercase tracking-wider text-charcoal-500">
+              Upcoming Holds & Bookings ({upcomingHolds.length})
+            </h3>
+            {upcomingHolds.length === 0 ? (
+              <p className="text-charcoal-400">No upcoming blocked or booked dates.</p>
+            ) : (
+              <div className="space-y-2">
+                {upcomingHolds.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-ivory-200 bg-ivory p-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-charcoal">{item.date}</p>
+                      <p className="truncate text-[11px] text-charcoal-500">
+                        {item.note || (item.status === 'booked' ? 'Confirmed Booking' : 'Studio Hold')}
+                      </p>
+                    </div>
+                    {item.status === 'blocked' ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleDate(item.date)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded border border-burgundy-200 px-2 py-0.5 text-[11px] font-medium text-burgundy hover:bg-burgundy-50"
+                      >
+                        <Unlock className="h-3 w-3" /> Open
+                      </button>
+                    ) : (
+                      <span className="shrink-0 rounded bg-forest px-2 py-0.5 text-[10px] font-semibold text-ivory-50">
+                        Booked
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>

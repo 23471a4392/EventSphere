@@ -23,6 +23,7 @@ import { MessagesPage } from '../pages/MessagesPage';
 import { AdminSettingsPage } from '../pages/admin/AdminSettingsPage';
 import { NotificationsPage } from '../pages/NotificationsPage';
 import { VendorReviewsPage } from '../pages/vendor/VendorReviewsPage';
+import { VendorAvailabilityPage } from '../pages/vendor/VendorAvailabilityPage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -851,6 +852,46 @@ describe('EventSphere UI Components', () => {
       expect(screen.getByText('Best Value')).toBeInTheDocument();
       expect(screen.getByText('Top Rated')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Export CSV/i })).toBeInTheDocument();
+    });
+  });
+
+  it('lists upcoming studio holds and Today shortcut in VendorAvailabilityPage', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/vendors/me/availability')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => [
+              {
+                id: 10,
+                vendor_id: 1,
+                date: '2099-05-15',
+                status: 'blocked',
+                note: 'Spring Studio Renovation',
+                booking_id: null,
+              },
+            ],
+          });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <VendorAvailabilityPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Spring Studio Renovation')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Today' })).toBeInTheDocument();
     });
   });
 });
