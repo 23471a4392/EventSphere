@@ -428,6 +428,11 @@ class QuotationOut(ORMModel):
     updated_at: datetime
 
 
+class QuotationExtendIn(BaseModel):
+    new_expiry_date: date
+    note: Optional[str] = Field(default=None, max_length=500)
+
+
 # ---------- Reviews, Messages, Notifications, Reports, Admin ----------
 class ReviewCreate(BaseModel):
     booking_id: int

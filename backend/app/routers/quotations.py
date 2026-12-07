@@ -19,6 +19,7 @@ from app.routers.bookings import check_vendor_date_available, lock_vendor_date
 from app.schemas.schemas import (
     QuotationCreateByVendor,
     QuotationCustomerResponse,
+    QuotationExtendIn,
     QuotationItemOut,
     QuotationOut,
     QuotationRequestFromCustomer,
@@ -337,6 +338,53 @@ def export_quotation_pdf(
         media_type="application/pdf",
         headers={"Content-Disposition": f"attachment; filename={q.quotation_code}.pdf"},
     )
+
+
+@router.patch("/{quotation_id}/extend", response_model=QuotationOut)
+def extend_quotation_expiry(
+    quotation_id: int,
+    payload: QuotationExtendIn,
+    current_user: User = Depends(require_role("vendor")),
+    db: Session = Depends(get_db),
+):
+    """Extend a quotation's expiry_date (and reactivate Expired proposals back to Sent)."""
+    vp = db.query(VendorProfile).filter(VendorProfile.user_id == current_user.id).first()
+    if not vp:
+        raise HTTPException(status_code=404, detail="Vendor profile not found.")
+
+    q = (
+        db.query(Quotation)
+        .options(joinedload(Quotation.customer), joinedload(Quotation.vendor), joinedload(Quotation.items))
+        .filter(Quotation.id == quotation_id)
+        .first()
+    )
+    if not q:
+        raise HTTPException(status_code=404, detail="Quotation not found.")
+    if q.vendor_id != vp.id:
+        raise HTTPException(status_code=403, detail="You can only extend quotations issued by your studio.")
+    if q.status in ("Accepted", "Declined"):
+        raise HTTPException(status_code=400, detail=f"Cannot extend a {q.status.lower()} quotation.")
+    if payload.new_expiry_date < date.today():
+        raise HTTPException(status_code=400, detail="New expiry date cannot be in the past.")
+
+    q.expiry_date = payload.new_expiry_date
+    if q.status == "Expired":
+        q.status = "Sent"
+    if payload.note and payload.note.strip():
+        prefix = f"{q.notes}\n" if q.notes else ""
+        q.notes = f"{prefix}Validity extended to {payload.new_expiry_date.isoformat()}: {payload.note.strip()}"
+
+    notify_user(
+        db,
+        q.customer_id,
+        "Quotation Validity Extended",
+        f"{vp.business_name} extended quotation {q.quotation_code} through {payload.new_expiry_date.isoformat()}.",
+        notif_type="quotation",
+        link_url="/quotations",
+    )
+    db.commit()
+    db.refresh(q)
+    return _quotation_to_out(q)
 
 
 @router.post("/{quotation_id}/respond", response_model=QuotationOut)
