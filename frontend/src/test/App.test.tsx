@@ -24,6 +24,7 @@ import { AdminSettingsPage } from '../pages/admin/AdminSettingsPage';
 import { NotificationsPage } from '../pages/NotificationsPage';
 import { VendorReviewsPage } from '../pages/vendor/VendorReviewsPage';
 import { VendorAvailabilityPage } from '../pages/vendor/VendorAvailabilityPage';
+import { AdminCategoriesPage } from '../pages/admin/AdminCategoriesPage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -892,6 +893,68 @@ describe('EventSphere UI Components', () => {
     await waitFor(() => {
       expect(screen.getByText('Spring Studio Renovation')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Today' })).toBeInTheDocument();
+    });
+  });
+
+  it('filters and toggles category visibility in AdminCategoriesPage', async () => {
+    const fetchMock = vi.fn().mockImplementation((url: string, opts?: RequestInit) => {
+      if (url.includes('/admin/categories/1') && opts?.method === 'PUT') {
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({ id: 1, is_active: false }) });
+      }
+      if (url.includes('/categories')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => [
+            {
+              id: 1,
+              name: 'Wedding Photography',
+              slug: 'wedding-photography',
+              description: 'Editorial capture',
+              display_order: 1,
+              is_active: true,
+              vendor_count: 4,
+            },
+            {
+              id: 2,
+              name: 'Live Jazz Quartet',
+              slug: 'live-jazz',
+              description: 'Cocktail music',
+              display_order: 2,
+              is_active: false,
+              vendor_count: 1,
+            },
+          ],
+        });
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <AdminCategoriesPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Wedding Photography')).toBeInTheDocument();
+      expect(screen.getByText('Live Jazz Quartet')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'active' }));
+    expect(screen.queryByText('Live Jazz Quartet')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Hide/i }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/admin/categories/1'),
+        expect.objectContaining({ method: 'PUT' })
+      );
     });
   });
 });
