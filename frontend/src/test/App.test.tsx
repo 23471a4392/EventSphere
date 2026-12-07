@@ -26,6 +26,7 @@ import { VendorReviewsPage } from '../pages/vendor/VendorReviewsPage';
 import { VendorAvailabilityPage } from '../pages/vendor/VendorAvailabilityPage';
 import { AdminCategoriesPage } from '../pages/admin/AdminCategoriesPage';
 import { VendorQuotationsPage } from '../pages/vendor/VendorQuotationsPage';
+import { VendorBookingsPage } from '../pages/vendor/VendorBookingsPage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -1030,6 +1031,71 @@ describe('EventSphere UI Components', () => {
     await waitFor(() => {
       expect(screen.getByText('Prepare Custom Quotation')).toBeInTheDocument();
       expect(screen.getByDisplayValue('Heritage Palace Shoot (Copy)')).toBeInTheDocument();
+    });
+  });
+
+  it('filters upcoming bookings and opens Timeline modal in VendorBookingsPage', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/bookings/vendor')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => [
+              {
+                id: 21,
+                booking_code: 'ES-2099-0101',
+                customer_id: 2,
+                customer_name: 'Ananya Kapoor',
+                customer_email: 'ananya@eventsphere.com',
+                vendor_id: 1,
+                vendor_name: 'Atelier Lumière',
+                event_type: 'Sangeet Gala',
+                event_date: '2099-11-20',
+                event_location: 'Rambagh Palace',
+                guest_count: 180,
+                required_services: [],
+                budget: 200000,
+                total_amount: 195000,
+                status: 'Confirmed',
+                payment_simulation_status: 'unpaid',
+                status_history: [
+                  { status: 'Requested', actor_role: 'customer', note: 'Submitted request', timestamp: '2026-12-01' },
+                ],
+                items: [],
+                has_review: false,
+                created_at: '2026-12-01T00:00:00Z',
+                updated_at: '2026-12-01T00:00:00Z',
+              },
+            ],
+          });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <VendorBookingsPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('ES-2099-0101')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByLabelText('Upcoming Only'));
+    expect(screen.getByText('ES-2099-0101')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Timeline/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Booking Timeline')).toBeInTheDocument();
+      expect(screen.getByText('Submitted request')).toBeInTheDocument();
     });
   });
 });

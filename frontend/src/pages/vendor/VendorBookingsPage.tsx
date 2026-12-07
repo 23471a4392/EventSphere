@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarCheck, Check, Download, FileText, Mail, Phone, Search, X, XCircle } from 'lucide-react';
+import { CalendarCheck, Check, Download, FileText, History, Mail, Phone, Search, X, XCircle } from 'lucide-react';
 import { api, formatCurrency } from '../../api/client';
 import { Booking } from '../../types';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -14,8 +14,10 @@ export function VendorBookingsPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [statusFilter, setStatusFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [upcomingOnly, setUpcomingOnly] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  const [detailTarget, setDetailTarget] = useState<Booking | null>(null);
   const [rejectTarget, setRejectTarget] = useState<Booking | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [updatingId, setUpdatingId] = useState<number | null>(null);
@@ -88,20 +90,33 @@ export function VendorBookingsPage() {
             </button>
           ))}
         </div>
-        <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-charcoal-400" />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search code, client, venue..."
-            className="luxury-input pl-8 text-xs"
-          />
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-charcoal">
+            <input
+              type="checkbox"
+              checked={upcomingOnly}
+              onChange={(e) => setUpcomingOnly(e.target.checked)}
+              className="accent-burgundy"
+            />
+            Upcoming Only
+          </label>
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-charcoal-400" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search code, client, venue..."
+              className="luxury-input pl-8 text-xs"
+            />
+          </div>
         </div>
       </div>
 
       {(() => {
+        const todayIso = new Date().toISOString().split('T')[0];
         const filteredBookings = bookings.filter((b) => {
+          if (upcomingOnly && b.event_date < todayIso) return false;
           const term = searchQuery.trim().toLowerCase();
           if (!term) return true;
           return (
@@ -231,6 +246,20 @@ export function VendorBookingsPage() {
                   >
                     <CalendarCheck className="h-3.5 w-3.5" /> .ics
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => api.downloadFile(`/bookings/${b.id}/pdf`, `${b.booking_code}.pdf`)}
+                    className="btn-secondary px-3 py-1.5 text-xs"
+                  >
+                    <Download className="h-3.5 w-3.5" /> PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDetailTarget(b)}
+                    className="btn-secondary px-3 py-1.5 text-xs"
+                  >
+                    <History className="h-3.5 w-3.5" /> Timeline
+                  </button>
                 </div>
                 <span className="text-[11px] text-charcoal-400">
                   Demo Payment: <strong className="capitalize">{b.payment_simulation_status.replace('_', ' ')}</strong>
@@ -277,6 +306,46 @@ export function VendorBookingsPage() {
               >
                 Confirm Rejection
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Timeline & Details Modal */}
+      {detailTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/55 p-4 backdrop-blur-sm">
+          <div className="luxury-card max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl p-6 shadow-elevated">
+            <div className="flex items-start justify-between border-b border-ivory-200 pb-3">
+              <div>
+                <span className="text-xs font-bold text-burgundy">{detailTarget.booking_code}</span>
+                <h3 className="font-display text-2xl font-bold text-charcoal">
+                  {detailTarget.event_type} — {detailTarget.customer_name}
+                </h3>
+              </div>
+              <button type="button" onClick={() => setDetailTarget(null)}>
+                <X className="h-4 w-4 text-charcoal-500" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-2 rounded-xl bg-ivory p-3">
+                <div><span className="text-charcoal-400">Date:</span> <strong>{detailTarget.event_date}</strong></div>
+                <div><span className="text-charcoal-400">Guests:</span> <strong>{detailTarget.guest_count}</strong></div>
+                <div className="col-span-2"><span className="text-charcoal-400">Venue:</span> <strong>{detailTarget.event_location}</strong></div>
+              </div>
+              <div>
+                <h4 className="mb-2 font-bold uppercase tracking-wider text-charcoal-500">
+                  Booking Timeline
+                </h4>
+                <div className="space-y-2 border-l-2 border-gold-300 pl-3">
+                  {detailTarget.status_history.map((h, idx) => (
+                    <div key={idx}>
+                      <span className="font-semibold text-burgundy">{h.status}</span>{' '}
+                      <span className="text-[11px] text-charcoal-400">({h.timestamp})</span>
+                      <p className="text-charcoal-600">{h.note}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         </div>
