@@ -1,42 +1,109 @@
 # EventSphere Development Tasks & Roadmap
 
-This document tracks modular development tasks and their dependencies. Completed items reflect implemented and verified modules; future enhancements remain open for genuine contributor implementation.
+This document tracks modular development tasks and their dependencies. Completed items reflect implemented and verified modules; remaining open tasks guide the next genuine pull request batches toward the 100+ PR milestone.
 
-## Phase 1–2: Foundation & Data Model
-- [x] **T-01**: Project scaffolding (`backend/`, `frontend/`, `.env.example`, `.gitignore`) — *No dependencies*
-- [x] **T-02**: SQLAlchemy 2.0 relational schema (20 tables with FKs, indexes, cascades) — *Depends on T-01*
-- [x] **T-03**: Idempotent seed engine & local editorial SVG showcase assets for all 15 categories — *Depends on T-02*
+## Phase 1–11: Core Marketplace, Real-Time & Exports (PRs #1–#22)
+- [x] **T-01**: Project scaffolding (`backend/`, `frontend/`, `.env.example`, `.gitignore`)
+- [x] **T-02**: SQLAlchemy 2.0 relational schema (22 tables with FKs, indexes, cascades)
+- [x] **T-03**: Idempotent seed engine & local editorial SVG showcase assets for all 15 categories
+- [x] **T-04**: Bcrypt password hashing, PyJWT authentication, and role-based dependencies (`customer`, `vendor`, `admin`)
+- [x] **T-05**: Customer & Vendor registration, login, profile updates, and password change endpoints
+- [x] **T-06**: Multi-filter Vendor Explore API (location, category, budget, rating, availability date, experience, verified, sorting, pagination)
+- [x] **T-07**: Vendor Studio workspace APIs (packages CRUD, services CRUD, Pillow-validated image upload, calendar availability & range blocker)
+- [x] **T-08**: Booking workflow & availability conflict guard (`Requested` → `Confirmed` → `Completed`, cancel rules, local demo payment simulation, CSV export)
+- [x] **T-09**: Quotation engine (customer custom quote request, vendor itemized quote builder with optional add-ons/discount/tax/expiry, customer accept/decline)
+- [x] **T-10**: Favorites, verified reviews + vendor replies, customer-vendor messaging, notifications, and content reports
+- [x] **T-11**: Admin dashboard analytics, vendor approvals, customer suspension, category CRUD, moderation audit log, and persistent platform settings
+- [x] **T-12**: Luxury Warm Ivory & Deep Burgundy UI across Landing, Explore, Categories, Vendor Detail, Compare, Customer/Vendor/Admin portals
+- [x] **T-13**: End-to-end Pytest suite & Vitest + TypeScript build verification
+- [x] **T-14**: Real-time WebSocket push updates (`/api/ws`) for live notifications & instant messaging (PR #12)
+- [x] **T-15**: Itemized quotation and booking summary PDF export (`ReportLab` + UI download buttons) (PR #11)
+- [x] **T-16**: Route-level code splitting via `React.lazy` & `Suspense` (PR #15)
+- [x] **T-17**: RFC 5545 iCalendar (`.ics`) export for customer & vendor bookings (PR #16)
+- [x] **T-18**: Notification preference toggles, React `ErrorBoundary`, and luxury 404 `NotFoundPage` (PR #17)
+- [x] **T-19**: Vendor Individual Services CRUD UI (`per_event`/`per_day`/`per_plate`/`per_hour`) & public offerings display (PR #18)
+- [x] **T-20**: Portfolio lightbox keyboard navigation (`Esc`, `←`, `→`) and gallery counter (PR #19)
+- [x] **T-21**: Admin simulated commission analytics & booking pipeline status breakdown (PR #20)
+- [x] **T-22**: Booking keyword search filters & vendor `max_capacity` guard on booking requests (PR #21)
 
-## Phase 3: Authentication & Security
-- [x] **T-04**: Bcrypt password hashing, PyJWT authentication, and role-based dependencies (`customer`, `vendor`, `admin`) — *Depends on T-02*
-- [x] **T-05**: Customer & Vendor registration, login, profile updates, and password change endpoints — *Depends on T-04*
+## Phase 12–16: Event Planning, Guest RSVP, Analytics & UX Polish (PRs #23–#49)
+- [x] **T-23**: Event Budget & Checklist Planner backend models (`EventPlan`, `EventChecklistItem`) and `/api/events` CRUD (PR #23)
+- [x] **T-24**: Customer Event Budget & Checklist Planner UI (`/events`) with utilization progress bar (PR #24)
+- [x] **T-25**: Customer booking reschedule workflow (`PATCH /api/bookings/{id}/reschedule`) & Availability lock relocation (PR #25)
+- [x] **T-26**: Vendor portfolio image metadata editing & priority ordering (`PATCH /api/vendors/me/portfolio/{id}`) (PR #26)
+- [x] **T-27**: Accessible `PasswordInput` visibility toggle & 4-step password strength meter across Auth & Profile pages (PR #27)
+- [x] **T-28**: Searchable Celebration Planning & Concierge FAQ Help Center (`/help`) (PR #28)
+- [x] **T-29**: Saved search filter presets (`localStorage`) & quick city pills on `ExploreVendorsPage` (PR #29)
+- [x] **T-30**: Vendor package booking breakdown & monthly revenue analytics CSV export (PR #30)
+- [x] **T-31**: Searchable, target-filtered, paginated Admin Action Audit Log API & UI (PR #31)
+- [x] **T-32**: One-click Duplicate Package action in `VendorPackagesPage` (PR #32)
+- [x] **T-33**: Printable booking receipt modal & `@media print` stylesheet (`index.css`, `MyBookingsPage`) (PR #33)
+- [x] **T-34**: Warm Ivory / Evening Charcoal editorial theme toggle persisted in `localStorage` (PR #34)
+- [x] **T-35**: `EventGuest` SQLAlchemy model, RSVP APIs, and CSV guest roster export (`/api/events/{id}/guests`) (PR #35)
+- [x] **T-36**: Event Guest List & RSVP Manager tab in `EventPlannerPage` (PR #36)
+- [x] **T-37**: Conversation thread filter & role-aware quick-reply templates in `MessagesPage` (PR #37)
+- [x] **T-38**: Customer spending summary endpoint (`GET /api/bookings/my/summary`) & dashboard insights panel (PR #38)
+- [x] **T-39**: Live homepage announcement banner preview & numeric guards in `AdminSettingsPage` (PR #39)
+- [x] **T-40**: Notification category filtering (`notif_type`) & clear-read cleanup (`DELETE /api/notifications/clear-read`) (PR #40)
+- [x] **T-41**: Admin Bookings date-range filter, status count pills, and inspect modal (PR #41)
+- [x] **T-42**: Filtered Admin Customers CSV export (`GET /api/admin/customers/export/csv`) (PR #42)
+- [x] **T-43**: Admin Vendors approval status count pills & verified-only filter (PR #43)
+- [x] **T-44**: Vendor Reviews star filters, unanswered queue, search, and quick reply snippets (PR #44)
+- [x] **T-45**: Vendor comparison winner highlights (`Best Value`, `Top Rated`), CSV export, and print support (PR #45)
+- [x] **T-46**: Vendor Availability upcoming holds sidebar, `Today` jump, and past-date guard (PR #46)
+- [x] **T-47**: Admin Categories quick Show/Hide toggle, status filters, and keyword search (PR #47)
+- [x] **T-48**: Customer Quotations status filter pills, search, and total sort (PR #48)
+- [x] **T-49**: Vendor Quotations status filter, search, and one-click Clone builder pre-fill (PR #49)
+- [x] **T-50**: Milestone 50 documentation & test-inventory synchronization (PR #50)
 
-## Phase 4–6: Core Marketplace, Booking & Quotation Engines
-- [x] **T-06**: Multi-filter Vendor Explore API (location, category, budget, rating, availability date, experience, verified, sorting, pagination) — *Depends on T-02*
-- [x] **T-07**: Vendor Studio workspace APIs (packages CRUD, services CRUD, Pillow-validated image upload, calendar availability & range blocker) — *Depends on T-04*
-- [x] **T-08**: Booking workflow & availability conflict guard (`Requested` → `Confirmed` → `Completed`, cancel rules, local demo payment simulation, CSV export) — *Depends on T-06, T-07*
-- [x] **T-09**: Quotation engine (customer custom quote request, vendor itemized quote builder with optional add-ons/discount/tax/expiry, customer accept/decline) — *Depends on T-08*
-
-## Phase 7–9: Interactions, Admin Panel & Luxury Frontend
-- [x] **T-10**: Favorites, verified reviews + vendor replies, customer-vendor messaging, notifications, and content reports — *Depends on T-08*
-- [x] **T-11**: Admin dashboard analytics, vendor approvals, customer suspension, category CRUD, moderation audit log, and persistent platform settings — *Depends on T-05, T-10*
-- [x] **T-12**: Luxury Warm Ivory & Deep Burgundy UI across Landing, Explore, Categories, Vendor Detail, Compare, Customer/Vendor/Admin portals — *Depends on T-05..T-11*
-
-## Phase 10–11: Real-Time, Exports, Optimization & Verification
-- [x] **T-13**: End-to-end Pytest suite (all 16 workflows) and Vitest + TypeScript build verification — *Depends on T-12*
-- [x] **T-14**: Real-time WebSocket push updates (`/api/ws`) for live notifications & instant messaging — *Depends on T-10*
-- [x] **T-15**: Itemized quotation and booking summary PDF export (`ReportLab` + UI download buttons) — *Depends on T-08, T-09*
-- [x] **T-16**: Route-level code splitting via `React.lazy` & `Suspense` — *Depends on T-12*
-- [x] **T-17**: RFC 5545 iCalendar (`.ics`) export for customer & vendor bookings — *Depends on T-08*
-- [x] **T-18**: Notification preference toggles, React `ErrorBoundary`, and luxury 404 `NotFoundPage` — *Depends on T-05, T-12*
-- [x] **T-19**: Vendor Individual Services CRUD UI (`per_event`/`per_day`/`per_plate`/`per_hour`) & public service offerings display — *Depends on T-07, T-12*
-- [x] **T-20**: Portfolio lightbox keyboard navigation (`Esc`, `←`, `→`) and gallery counter — *Depends on T-12*
-- [x] **T-21**: Admin simulated commission analytics & booking pipeline status breakdown — *Depends on T-11*
-- [x] **T-22**: Booking keyword search filters & vendor `max_capacity` guard on booking requests — *Depends on T-08*
-
-## Future Open Tasks for Collaborative Development
-- [ ] **T-23**: Dedicated E2E Playwright browser test suite across desktop, tablet, and mobile breakpoints
-- [ ] **T-24**: Multi-day event package calendar splitting across non-consecutive dates
-- [ ] **T-25**: Customer multi-vendor Event Budget & Checklist Planner workspace
-- [ ] **T-26**: Vendor portfolio image metadata editing & drag-and-drop display order management
-- [ ] **T-27**: GitHub Actions CI workflow (requires OAuth token with `workflow` scope)
+## Open Feature, Testing & Refinement Backlog (PRs #51–#100+)
+- [ ] **T-51**: Vendor Bookings status-count pills, upcoming event filter, and quick detail drawer
+- [ ] **T-52**: Customer Bookings sort options (`Soonest Event`, `Highest Value`, `Newest`) & status counters
+- [ ] **T-53**: Vendor Profile completeness meter & checklist banner in `VendorProfilePage` / `VendorDashboardPage`
+- [ ] **T-54**: Favorites Page search, city filter, and category quick-filter pills + one-click compare-from-favorites
+- [ ] **T-55**: Public Category Directory (`CategoriesPage`) search & sort (`Most Studios`, `Alphabetical`, `Featured Order`)
+- [ ] **T-56**: `VendorDetailPage` package deliverables search/filter + direct inquiry prefill modal enhancement
+- [ ] **T-57**: Customer `ReviewsPage` star distribution breakdown, vendor search, and edit-safety messaging
+- [ ] **T-58**: `BookingRequestPage` price estimator summary panel & package comparison helper
+- [ ] **T-59**: `VendorDetailPage` share-link copy button & save-to-compare quick badge feedback
+- [ ] **T-60**: Landing Page (`LandingPage`) live announcement banner rendering & featured studio showcase strip
+- [ ] **T-61**: `AdminModerationPage` report status filter (`all`/`open`/`resolved`/`dismissed`) & review search bar
+- [ ] **T-62**: `AdminDashboardPage` time-window selector & pending vendor quick-approve shortcut widget
+- [ ] **T-63**: `CustomerProfilePage` completion indicator, event-type preference tags, and profile export JSON
+- [ ] **T-64**: `VendorProfilePage` password change form with `PasswordInput` strength indicator & cover URL preview
+- [ ] **T-65**: `EventPlannerPage` milestone budget overrun alert & printable event-brief modal
+- [ ] **T-66**: Backend `GET /api/categories/{slug}/stats` category pricing min/avg/max summary endpoint + Pytest
+- [ ] **T-67**: Category pricing benchmarks widget on category `ExploreVendorsPage` header + Vitest
+- [ ] **T-68**: Backend `POST /api/conversations/{id}/read-all` explicit thread read sync & badge clear + Pytest
+- [ ] **T-69**: `MessagesPage` unread filter toggle & keyboard shortcut (`Ctrl+Enter` / `Enter`) helper + Vitest
+- [ ] **T-70**: Backend `GET /api/vendors/{id}/availability` public upcoming blocked/booked dates endpoint + Pytest
+- [ ] **T-71**: `BookingRequestPage` live unavailable-date warning badge before submission + Vitest
+- [ ] **T-72**: Backend `PATCH /api/quotations/{id}/extend` expiry extension for vendors + Pytest
+- [ ] **T-73**: `VendorQuotationsPage` expiry extension quick modal + Vitest
+- [ ] **T-74**: Backend `GET /api/bookings/{id}/invoice-data` structured JSON receipt summary + Pytest
+- [ ] **T-75**: Backend `POST /api/bookings/{id}/notes` vendor internal coordination note append in history + Pytest
+- [ ] **T-76**: `VendorBookingsPage` coordination note action modal + Vitest
+- [ ] **T-77**: Backend negative & boundary Pytest coverage for `auth` & duplicate registrations
+- [ ] **T-78**: Backend negative & edge-case Pytest coverage for `vendors` & package/service validation
+- [ ] **T-79**: Backend negative & state-machine transition Pytest matrix for `bookings`
+- [ ] **T-80**: Backend calculation & permissions Pytest suite for `quotations`
+- [ ] **T-81**: Backend access-control & moderation edge-case Pytest coverage for `admin`
+- [ ] **T-82**: Backend integration Pytest coverage for `interactions` (favorites, reviews, messages, reports)
+- [ ] **T-83**: Frontend Vitest suite for `CustomerDashboardPage`, `FavoritesPage`, and `ReviewsPage`
+- [ ] **T-84**: Frontend Vitest suite for `VendorDashboardPage`, `VendorBookingsPage`, and `VendorProfilePage`
+- [ ] **T-85**: Frontend Vitest suite for `AdminDashboardPage`, `AdminBookingsPage`, `AdminVendorsPage`, and `AdminCustomersPage`
+- [ ] **T-86**: Frontend Vitest suite for `BookingRequestPage`, `CustomerProfilePage`, and `CategoriesPage`
+- [ ] **T-87**: ARIA landmark, skip-to-content link, and focus-ring accessibility pass in `Layout` & modals
+- [ ] **T-88**: Keyboard escape-to-close support across all confirmation & detail modals
+- [ ] **T-89**: Reusable `LoadingSkeleton` component eliminating duplicated pulse placeholder markup
+- [ ] **T-90**: Reusable `SearchInput` clearable component across customer/vendor/admin tables
+- [ ] **T-91**: Responsive table card-stack polish on small viewports (`AdminBookingsPage`, `AdminCustomersPage`)
+- [ ] **T-92**: Empty-state action CTA consistency audit across all list pages
+- [ ] **T-93**: Backend `services/ics_export.py` timezone & multi-line description folding RFC 5545 tests
+- [ ] **T-94**: Backend `services/pdf_export.py` multi-item quotation & zero-discount rendering tests
+- [ ] **T-95**: Backend `services/sample_assets.py` deterministic SVG escaping & caching tests
+- [ ] **T-96**: Backend `GET /api/public/stats` city & category distribution summary + Pytest
+- [ ] **T-97**: `CATEGORIES_PAGE` or Landing regional city spotlight powered by `/api/public/stats`
+- [ ] **T-98**: Environment & Windows setup troubleshooting guide + OpenAPI Postman/curl examples doc
+- [ ] **T-99**: Security hardening & permission audit verification tests across all role guards
+- [ ] **T-100+**: Final full-suite verification, changelog, and milestone progress wrap-up
