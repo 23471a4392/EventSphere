@@ -1970,4 +1970,89 @@ describe('EventSphere UI Components', () => {
     });
     expect(screen.getByText('Expiry: 2099-06-30')).toBeInTheDocument();
   });
+
+  it('adds a coordination timeline note from VendorBookingsPage', async () => {
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url.includes('/bookings/vendor')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => [
+            {
+              id: 71,
+              booking_code: 'ES-2026-NOTE1',
+              customer_name: 'Meera Kapoor',
+              customer_email: 'meera@example.com',
+              event_type: 'Reception',
+              event_date: '2099-11-20',
+              event_location: 'Jaipur',
+              guest_count: 180,
+              budget: 150000,
+              total_amount: 165000,
+              status: 'Confirmed',
+              payment_simulation_status: 'deposit_simulated',
+              status_history: [],
+            },
+          ],
+        });
+      }
+      if (url.includes('/bookings/71/notes') && init?.method === 'POST') {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 71,
+            booking_code: 'ES-2026-NOTE1',
+            customer_name: 'Meera Kapoor',
+            customer_email: 'meera@example.com',
+            event_type: 'Reception',
+            event_date: '2099-11-20',
+            event_location: 'Jaipur',
+            guest_count: 180,
+            budget: 150000,
+            total_amount: 165000,
+            status: 'Confirmed',
+            payment_simulation_status: 'deposit_simulated',
+            status_history: [
+              {
+                status: 'Confirmed',
+                actor_role: 'vendor',
+                note: 'Sound team arrives 4 PM',
+                timestamp: '2099-11-19 10:00 UTC',
+              },
+            ],
+          }),
+        });
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <VendorBookingsPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('ES-2026-NOTE1')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Add Note/i }));
+    fireEvent.change(screen.getByPlaceholderText(/Share setup schedule/i), {
+      target: { value: 'Sound team arrives 4 PM' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Save Note/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/bookings/71/notes'),
+        expect.objectContaining({ method: 'POST' })
+      );
+    });
+  });
 });
