@@ -22,6 +22,7 @@ import { Layout } from '../components/Layout';
 import { MessagesPage } from '../pages/MessagesPage';
 import { AdminSettingsPage } from '../pages/admin/AdminSettingsPage';
 import { NotificationsPage } from '../pages/NotificationsPage';
+import { VendorReviewsPage } from '../pages/vendor/VendorReviewsPage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -706,5 +707,70 @@ describe('EventSphere UI Components', () => {
         expect.objectContaining({ method: 'DELETE' })
       );
     });
+  });
+
+  it('filters VendorReviewsPage by unanswered status and inserts quick reply note', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/reviews/vendor')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => [
+              {
+                id: 1,
+                vendor_id: 1,
+                customer_id: 2,
+                customer_name: 'Ananya Kapoor',
+                rating: 5,
+                title: 'Editorial Perfection',
+                comment: 'Every candid portrait was luminous.',
+                vendor_reply: null,
+                is_hidden: false,
+                is_reported: false,
+                created_at: '2026-12-01T00:00:00Z',
+              },
+              {
+                id: 2,
+                vendor_id: 1,
+                customer_id: 3,
+                customer_name: 'Arjun Mehta',
+                rating: 4,
+                title: 'Great Crew',
+                comment: 'Very punctual.',
+                vendor_reply: 'Thank you Arjun!',
+                is_hidden: false,
+                is_reported: false,
+                created_at: '2026-12-01T00:00:00Z',
+              },
+            ],
+          });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <VendorReviewsPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Editorial Perfection')).toBeInTheDocument();
+      expect(screen.getByText('Great Crew')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByLabelText('Unanswered Only'));
+    expect(screen.queryByText('Great Crew')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Thank You Note' }));
+    const replyInput = screen.getByPlaceholderText('Write a gracious response...') as HTMLInputElement;
+    expect(replyInput.value).toContain('Thank you');
   });
 });
