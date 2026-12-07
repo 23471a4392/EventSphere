@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, KeyRound, Save, User } from 'lucide-react';
+import { Bell, CheckCircle2, Download, KeyRound, Save, User } from 'lucide-react';
 import { api } from '../api/client';
 import { PasswordInput } from '../components/PasswordInput';
 import { useAuth } from '../context/AuthContext';
@@ -94,15 +94,89 @@ export function CustomerProfilePage() {
     }
   };
 
+  const readinessChecks = [
+    { label: 'Full Name', done: Boolean(fullName.trim()) },
+    { label: 'Phone', done: Boolean(phone.trim()) },
+    { label: 'City', done: Boolean(city.trim()) },
+    { label: 'State', done: Boolean(stateName.trim()) },
+    { label: 'Budget', done: Number(defaultBudget) > 0 },
+    { label: 'Event Bio', done: Boolean(bio.trim()) },
+  ];
+  const readinessPct = Math.round(
+    (readinessChecks.filter((c) => c.done).length / readinessChecks.length) * 100
+  );
+
+  const handleDownloadProfileJson = () => {
+    const payload = {
+      exported_at: new Date().toISOString(),
+      email: user?.email || '',
+      full_name: fullName,
+      phone,
+      city,
+      state: stateName,
+      default_budget: defaultBudget ? Number(defaultBudget) : null,
+      bio,
+      notification_preferences: notifPrefs,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'eventsphere-customer-profile.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    notify('Profile data downloaded as JSON.', 'success');
+  };
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      <div className="mb-6 border-b border-[#e4d7c3] pb-5">
-        <span className="text-xs font-semibold uppercase tracking-widest text-burgundy">
-          Account Preferences
-        </span>
-        <h1 className="font-display mt-1 text-3xl font-bold text-charcoal">
-          Profile & Security Settings
-        </h1>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[#e4d7c3] pb-5">
+        <div>
+          <span className="text-xs font-semibold uppercase tracking-widest text-burgundy">
+            Account Preferences
+          </span>
+          <h1 className="font-display mt-1 text-3xl font-bold text-charcoal">
+            Profile & Security Settings
+          </h1>
+        </div>
+        <button
+          type="button"
+          onClick={handleDownloadProfileJson}
+          className="btn-secondary text-xs"
+        >
+          <Download className="h-3.5 w-3.5" /> Export My Profile
+        </button>
+      </div>
+
+      {/* Profile Readiness Meter */}
+      <div className="luxury-card mb-6 rounded-2xl p-5">
+        <div className="mb-2 flex items-center justify-between text-xs">
+          <span className="font-semibold text-charcoal">Profile Readiness</span>
+          <span className="font-bold text-burgundy">{readinessPct}% complete</span>
+        </div>
+        <div className="h-2 w-full overflow-hidden rounded-full bg-ivory-200">
+          <div
+            className="h-full rounded-full bg-burgundy transition-all duration-300"
+            style={{ width: `${readinessPct}%` }}
+          />
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {readinessChecks.map((item) => (
+            <span
+              key={item.label}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                item.done
+                  ? 'border border-forest/30 bg-forest-50 text-forest'
+                  : 'border border-ivory-300 bg-ivory-50 text-charcoal-500'
+              }`}
+            >
+              <CheckCircle2 className="h-3 w-3" />
+              {item.label}
+            </span>
+          ))}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
