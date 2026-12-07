@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
-import { KeyRound, Save, Store } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, Circle, KeyRound, Save, Store } from 'lucide-react';
 import { api } from '../../api/client';
 import { Category, VendorDetail } from '../../types';
+import { PasswordInput } from '../../components/PasswordInput';
 import { useMarketplace } from '../../context/MarketplaceContext';
 
 export function VendorProfilePage() {
@@ -26,6 +27,8 @@ export function VendorProfilePage() {
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [pkgCount, setPkgCount] = useState(0);
+  const [photoCount, setPhotoCount] = useState(0);
 
   useEffect(() => {
     Promise.all([
@@ -48,8 +51,23 @@ export function VendorProfilePage() {
       setWebsite(vp.website || '');
       setInstagram(vp.instagram || '');
       setSelectedCats(vp.categories.map((c) => c.id));
+      setPkgCount((vp.packages || []).length);
+      setPhotoCount((vp.portfolio_images || []).length);
     });
   }, []);
+
+  const completeness = useMemo(() => {
+    const checks = [
+      { label: 'Studio tagline added', done: tagline.trim().length > 3 },
+      { label: 'Detailed studio bio written', done: description.trim().length > 20 },
+      { label: 'Address & city configured', done: Boolean(city.trim() && address.trim()) },
+      { label: 'At least 1 service category linked', done: selectedCats.length > 0 },
+      { label: 'Website or Instagram listed', done: Boolean(website.trim() || instagram.trim()) },
+      { label: 'Packages & portfolio gallery populated', done: pkgCount > 0 && photoCount > 0 },
+    ];
+    const score = Math.round((checks.filter((c) => c.done).length / checks.length) * 100);
+    return { checks, score };
+  }, [tagline, description, city, address, selectedCats, website, instagram, pkgCount, photoCount]);
 
   const toggleCat = (id: number) => {
     setSelectedCats((prev) =>
@@ -205,21 +223,52 @@ export function VendorProfilePage() {
           </button>
         </form>
 
-        <form onSubmit={handleChangePass} className="luxury-card h-fit space-y-4 rounded-2xl p-6 lg:col-span-4">
-          <div className="flex items-center gap-2 border-b border-ivory-200 pb-3">
-            <KeyRound className="h-4 w-4 text-burgundy" />
-            <h2 className="font-display text-2xl font-bold text-charcoal">Account Password</h2>
+        <div className="space-y-6 lg:col-span-4">
+          <div className="luxury-card rounded-2xl p-6">
+            <div className="mb-2 flex items-center justify-between text-xs">
+              <span className="font-bold uppercase tracking-wider text-burgundy">
+                Studio Readiness
+              </span>
+              <span className="font-bold text-charcoal">{completeness.score}%</span>
+            </div>
+            <div className="mb-4 h-2 overflow-hidden rounded-full bg-ivory-200">
+              <div
+                className="h-full rounded-full bg-forest transition-all"
+                style={{ width: `${completeness.score}%` }}
+              />
+            </div>
+            <ul className="space-y-2 text-xs">
+              {completeness.checks.map((chk) => (
+                <li key={chk.label} className="flex items-center gap-2">
+                  {chk.done ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-forest" />
+                  ) : (
+                    <Circle className="h-3.5 w-3.5 shrink-0 text-charcoal-400" />
+                  )}
+                  <span className={chk.done ? 'text-charcoal' : 'text-charcoal-500'}>
+                    {chk.label}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium">Current Password *</label>
-            <input type="password" required value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="luxury-input" />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium">New Password *</label>
-            <input type="password" required minLength={6} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="luxury-input" />
-          </div>
-          <button type="submit" className="btn-secondary w-full">Update Password</button>
-        </form>
+
+          <form onSubmit={handleChangePass} className="luxury-card h-fit space-y-4 rounded-2xl p-6">
+            <div className="flex items-center gap-2 border-b border-ivory-200 pb-3">
+              <KeyRound className="h-4 w-4 text-burgundy" />
+              <h2 className="font-display text-2xl font-bold text-charcoal">Account Password</h2>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Current Password *</label>
+              <PasswordInput required value={currentPassword} onChange={setCurrentPassword} ariaLabel="Vendor current password" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">New Password *</label>
+              <PasswordInput required minLength={6} showStrength value={newPassword} onChange={setNewPassword} ariaLabel="Vendor new password" />
+            </div>
+            <button type="submit" className="btn-secondary w-full">Update Password</button>
+          </form>
+        </div>
       </div>
     </div>
   );
