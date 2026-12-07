@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Bookmark, Filter, RotateCcw, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
-import { api } from '../api/client';
+import { api, formatCurrency } from '../api/client';
 import { Category, VendorCard as VendorCardType } from '../types';
 import { VendorCard } from '../components/VendorCard';
 import { EmptyState } from '../components/EmptyState';
@@ -28,6 +28,14 @@ export function ExploreVendorsPage() {
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [activeCategory, setActiveCategory] = useState<Category | null>(null);
+  const [categoryStats, setCategoryStats] = useState<{
+    approved_vendors: number;
+    verified_vendors: number;
+    min_starting_price: number;
+    avg_starting_price: number;
+    max_starting_price: number;
+    avg_rating: number;
+  } | null>(null);
   const [vendors, setVendors] = useState<VendorCardType[]>([]);
   const [availableCities, setAvailableCities] = useState<string[]>([]);
   const [total, setTotal] = useState(0);
@@ -65,8 +73,13 @@ export function ExploreVendorsPage() {
     api.get<Category[]>('/categories').then(setCategories).catch(() => {});
     if (slug) {
       api.get<Category>(`/categories/${slug}`).then(setActiveCategory).catch(() => setActiveCategory(null));
+      api
+        .get<any>(`/categories/${slug}/stats`)
+        .then(setCategoryStats)
+        .catch(() => setCategoryStats(null));
     } else {
       setActiveCategory(null);
+      setCategoryStats(null);
     }
   }, [slug]);
 
@@ -423,6 +436,45 @@ export function ExploreVendorsPage() {
           </select>
         </div>
       </div>
+
+      {/* Category Benchmarks Strip */}
+      {slug && categoryStats && (
+        <div className="luxury-card mb-6 grid grid-cols-2 gap-4 rounded-xl bg-ivory-50 p-4 text-xs sm:grid-cols-4">
+          <div>
+            <span className="block text-[10px] uppercase tracking-wider text-charcoal-400">
+              Approved / Verified
+            </span>
+            <span className="font-display text-lg font-bold text-burgundy">
+              {categoryStats.approved_vendors} Studios ({categoryStats.verified_vendors} Verified)
+            </span>
+          </div>
+          <div>
+            <span className="block text-[10px] uppercase tracking-wider text-charcoal-400">
+              Starting Price Range
+            </span>
+            <span className="font-display text-lg font-bold text-charcoal">
+              {formatCurrency(categoryStats.min_starting_price)} –{' '}
+              {formatCurrency(categoryStats.max_starting_price)}
+            </span>
+          </div>
+          <div>
+            <span className="block text-[10px] uppercase tracking-wider text-charcoal-400">
+              Category Benchmark Avg
+            </span>
+            <span className="font-display text-lg font-bold text-forest">
+              {formatCurrency(categoryStats.avg_starting_price)}
+            </span>
+          </div>
+          <div>
+            <span className="block text-[10px] uppercase tracking-wider text-charcoal-400">
+              Mean Client Rating
+            </span>
+            <span className="font-display text-lg font-bold text-charcoal">
+              {categoryStats.avg_rating > 0 ? `${categoryStats.avg_rating.toFixed(1)} ★` : 'New Category'}
+            </span>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Sidebar Filters */}
