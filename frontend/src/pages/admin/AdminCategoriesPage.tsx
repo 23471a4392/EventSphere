@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Edit2, Plus, Trash2, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Edit2, Eye, EyeOff, Plus, Search, Trash2, X } from 'lucide-react';
 import { api } from '../../api/client';
 import { Category } from '../../types';
 import { ConfirmModal } from '../../components/ConfirmModal';
@@ -8,7 +8,29 @@ import { useMarketplace } from '../../context/MarketplaceContext';
 export function AdminCategoriesPage() {
   const { notify } = useMarketplace();
   const [categories, setCategories] = useState<Category[]>([]);
+  const [searchQ, setSearchQ] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'hidden'>('all');
   const [modalOpen, setModalOpen] = useState(false);
+
+  const filteredCategories = useMemo(() => {
+    const q = searchQ.trim().toLowerCase();
+    return categories.filter((c) => {
+      if (statusFilter === 'active' && !c.is_active) return false;
+      if (statusFilter === 'hidden' && c.is_active) return false;
+      if (!q) return true;
+      return c.name.toLowerCase().includes(q) || (c.description || '').toLowerCase().includes(q);
+    });
+  }, [categories, searchQ, statusFilter]);
+
+  const toggleActive = async (c: Category) => {
+    try {
+      await api.put(`/admin/categories/${c.id}`, { is_active: !c.is_active });
+      notify(`"${c.name}" ${!c.is_active ? 'activated' : 'hidden'}.`, 'success');
+      load();
+    } catch (err: any) {
+      notify(err.message || 'Status update failed.', 'error');
+    }
+  };
   const [editing, setEditing] = useState<Category | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
 
@@ -92,6 +114,35 @@ export function AdminCategoriesPage() {
         </button>
       </div>
 
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex gap-1.5">
+          {(['all', 'active', 'hidden'] as const).map((st) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setStatusFilter(st)}
+              className={`rounded-full border px-3 py-1 text-xs font-medium capitalize ${
+                statusFilter === st
+                  ? 'border-burgundy bg-burgundy text-ivory-50'
+                  : 'border-[#dfd2be] bg-ivory-50 text-charcoal-600'
+              }`}
+            >
+              {st}
+            </button>
+          ))}
+        </div>
+        <div className="relative w-64">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-charcoal-400" />
+          <input
+            type="search"
+            value={searchQ}
+            onChange={(e) => setSearchQ(e.target.value)}
+            placeholder="Filter categories..."
+            className="luxury-input pl-8 text-xs"
+          />
+        </div>
+      </div>
+
       <div className="luxury-card overflow-x-auto rounded-2xl">
         <table className="w-full min-w-[600px] text-left text-xs">
           <thead className="border-b border-ivory-200 bg-ivory-50 text-charcoal-500">
@@ -104,7 +155,7 @@ export function AdminCategoriesPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-ivory-200">
-            {categories.map((c) => (
+            {filteredCategories.map((c) => (
               <tr key={c.id}>
                 <td className="px-4 py-3 text-charcoal-500">#{c.display_order}</td>
                 <td className="px-4 py-3">
@@ -119,6 +170,13 @@ export function AdminCategoriesPage() {
                 </td>
                 <td className="px-4 py-3 text-right">
                   <div className="inline-flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => toggleActive(c)}
+                      className="btn-secondary px-2.5 py-1 text-[11px]"
+                    >
+                      {c.is_active ? <><EyeOff className="h-3 w-3" /> Hide</> : <><Eye className="h-3 w-3" /> Show</>}
+                    </button>
                     <button type="button" onClick={() => openEdit(c)} className="btn-secondary px-2.5 py-1 text-[11px]">
                       <Edit2 className="h-3 w-3" /> Edit
                     </button>
