@@ -1,28 +1,35 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, CheckCheck } from 'lucide-react';
+import { Bell, CheckCheck, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
 import { AppNotification } from '../types';
 import { EmptyState } from '../components/EmptyState';
 import { useMarketplace } from '../context/MarketplaceContext';
 
+const NOTIF_TYPES = ['all', 'booking', 'quotation', 'message', 'review', 'admin'] as const;
+
 export function NotificationsPage() {
-  const { refreshNotifications } = useMarketplace();
+  const { refreshNotifications, notify } = useMarketplace();
   const [items, setItems] = useState<AppNotification[]>([]);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [typeFilter, setTypeFilter] = useState<(typeof NOTIF_TYPES)[number]>('all');
   const [loading, setLoading] = useState(true);
 
   const load = () => {
     setLoading(true);
+    const params = new URLSearchParams();
+    if (filter === 'unread') params.set('unread_only', 'true');
+    if (typeFilter !== 'all') params.set('notif_type', typeFilter);
+    const qs = params.toString();
     api
-      .get<AppNotification[]>(`/notifications${filter === 'unread' ? '?unread_only=true' : ''}`)
+      .get<AppNotification[]>(`/notifications${qs ? `?${qs}` : ''}`)
       .then(setItems)
       .finally(() => setLoading(false));
   };
 
   useEffect(() => {
     load();
-  }, [filter]);
+  }, [filter, typeFilter]);
 
   const markRead = async (id: number) => {
     await api.patch(`/notifications/${id}/read`);
@@ -33,6 +40,13 @@ export function NotificationsPage() {
   const markAllRead = async () => {
     await api.post('/notifications/read-all');
     setItems((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    refreshNotifications();
+  };
+
+  const clearRead = async () => {
+    const res = await api.delete<{ deleted: number }>('/notifications/clear-read');
+    setItems((prev) => prev.filter((n) => !n.is_read));
+    notify(`Cleared ${res.deleted} read notification(s).`, 'info');
     refreshNotifications();
   };
 
@@ -65,7 +79,28 @@ export function NotificationsPage() {
           <button type="button" onClick={markAllRead} className="btn-secondary text-xs">
             <CheckCheck className="h-3.5 w-3.5" /> Mark All Read
           </button>
+          <button type="button" onClick={clearRead} className="btn-ghost text-xs">
+            <Trash2 className="h-3.5 w-3.5" /> Clear Read
+          </button>
         </div>
+      </div>
+
+      {/* Category Pills */}
+      <div className="mb-5 flex flex-wrap gap-1.5">
+        {NOTIF_TYPES.map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => setTypeFilter(t)}
+            className={`rounded-full px-3 py-1 text-xs font-medium capitalize transition-colors ${
+              typeFilter === t
+                ? 'bg-burgundy text-ivory-50'
+                : 'border border-[#dfd2be] bg-ivory-50 text-charcoal-600 hover:border-burgundy'
+            }`}
+          >
+            {t}
+          </button>
+        ))}
       </div>
 
       {loading ? (
