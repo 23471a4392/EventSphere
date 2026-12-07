@@ -10,6 +10,7 @@ import {
   Search,
   Sparkles,
   Star,
+  X,
 } from 'lucide-react';
 import { api, resolveAssetUrl } from '../api/client';
 import { Category, VendorCard as VendorCardType } from '../types';
@@ -32,6 +33,23 @@ export function LandingPage() {
     announcement_banner?: string | null;
   } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [dismissedBanner, setDismissedBanner] = useState<string>(() => {
+    try {
+      return sessionStorage.getItem('eventsphere_dismissed_banner') || '';
+    } catch {
+      return '';
+    }
+  });
+
+  const handleDismissBanner = () => {
+    if (!overview?.announcement_banner) return;
+    setDismissedBanner(overview.announcement_banner);
+    try {
+      sessionStorage.setItem('eventsphere_dismissed_banner', overview.announcement_banner);
+    } catch {
+      // Ignore storage quota errors cleanly
+    }
+  };
 
   useEffect(() => {
     Promise.all([
@@ -65,12 +83,30 @@ export function LandingPage() {
   return (
     <div>
       {/* Announcement Ribbon */}
-      {overview?.announcement_banner && (
-        <div className="border-b border-gold-300/60 bg-burgundy px-4 py-2 text-center text-xs font-medium text-gold-100">
-          <span className="inline-flex items-center gap-1.5">
+      {overview?.announcement_banner && dismissedBanner !== overview.announcement_banner && (
+        <div
+          role="region"
+          aria-label="Platform Announcement"
+          className="relative border-b border-gold-300/60 bg-burgundy px-10 py-2 text-center text-xs font-medium text-gold-100"
+        >
+          <span className="inline-flex flex-wrap items-center justify-center gap-2">
             <Sparkles className="h-3.5 w-3.5 text-gold" />
-            {overview.announcement_banner}
+            <span>{overview.announcement_banner}</span>
+            <Link
+              to="/explore"
+              className="underline decoration-gold-300/80 underline-offset-2 hover:text-white"
+            >
+              Browse Studios
+            </Link>
           </span>
+          <button
+            type="button"
+            onClick={handleDismissBanner}
+            aria-label="Dismiss announcement"
+            className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-gold-200 transition hover:bg-burgundy-700 hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
 
