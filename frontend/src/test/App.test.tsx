@@ -538,8 +538,10 @@ describe('EventSphere UI Components', () => {
 
     await waitFor(() => {
       expect(screen.getByText('ES-2026-8888')).toBeInTheDocument();
+      expect(screen.getByLabelText('Sort my bookings')).toBeInTheDocument();
     });
 
+    fireEvent.change(screen.getByLabelText('Sort my bookings'), { target: { value: 'highest' } });
     fireEvent.click(screen.getByRole('button', { name: /Print Receipt/i }));
 
     await waitFor(() => {

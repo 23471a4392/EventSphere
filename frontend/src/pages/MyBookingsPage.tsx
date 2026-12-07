@@ -26,6 +26,8 @@ export function MyBookingsPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [statusFilter, setStatusFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<'newest' | 'soonest' | 'highest'>('newest');
+  const [upcomingOnly, setUpcomingOnly] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const [detailBooking, setDetailBooking] = useState<Booking | null>(null);
@@ -176,29 +178,58 @@ export function MyBookingsPage() {
             </button>
           ))}
         </div>
-        <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-charcoal-400" />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search code, vendor, venue..."
-            className="luxury-input pl-8 text-xs"
-          />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-charcoal">
+            <input
+              type="checkbox"
+              checked={upcomingOnly}
+              onChange={(e) => setUpcomingOnly(e.target.checked)}
+              className="accent-burgundy"
+            />
+            Upcoming Only
+          </label>
+          <select
+            aria-label="Sort my bookings"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as 'newest' | 'soonest' | 'highest')}
+            className="luxury-input w-44 text-xs"
+          >
+            <option value="newest">Sort: Newest Created</option>
+            <option value="soonest">Soonest Event Date</option>
+            <option value="highest">Highest Value</option>
+          </select>
+          <div className="relative w-full sm:w-56">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-charcoal-400" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search code, vendor, venue..."
+              className="luxury-input pl-8 text-xs"
+            />
+          </div>
         </div>
       </div>
 
       {(() => {
-        const filteredBookings = bookings.filter((b) => {
-          const term = searchQuery.trim().toLowerCase();
-          if (!term) return true;
-          return (
-            b.booking_code.toLowerCase().includes(term) ||
-            b.vendor_name.toLowerCase().includes(term) ||
-            b.event_type.toLowerCase().includes(term) ||
-            b.event_location.toLowerCase().includes(term)
-          );
-        });
+        const todayIso = new Date().toISOString().split('T')[0];
+        const filteredBookings = bookings
+          .filter((b) => {
+            if (upcomingOnly && b.event_date < todayIso) return false;
+            const term = searchQuery.trim().toLowerCase();
+            if (!term) return true;
+            return (
+              b.booking_code.toLowerCase().includes(term) ||
+              b.vendor_name.toLowerCase().includes(term) ||
+              b.event_type.toLowerCase().includes(term) ||
+              b.event_location.toLowerCase().includes(term)
+            );
+          })
+          .sort((a, b) => {
+            if (sortBy === 'soonest') return a.event_date.localeCompare(b.event_date);
+            if (sortBy === 'highest') return b.total_amount - a.total_amount;
+            return 0;
+          });
         if (loading) {
           return (
             <div className="space-y-3">
