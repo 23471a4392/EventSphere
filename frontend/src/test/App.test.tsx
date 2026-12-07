@@ -27,6 +27,7 @@ import { VendorAvailabilityPage } from '../pages/vendor/VendorAvailabilityPage';
 import { AdminCategoriesPage } from '../pages/admin/AdminCategoriesPage';
 import { VendorQuotationsPage } from '../pages/vendor/VendorQuotationsPage';
 import { VendorBookingsPage } from '../pages/vendor/VendorBookingsPage';
+import { FavoritesPage } from '../pages/FavoritesPage';
 import { PasswordInput } from '../components/PasswordInput';
 
 describe('EventSphere UI Components', () => {
@@ -1099,5 +1100,75 @@ describe('EventSphere UI Components', () => {
       expect(screen.getByText('Booking Timeline')).toBeInTheDocument();
       expect(screen.getByText('Submitted request')).toBeInTheDocument();
     });
+  });
+
+  it('filters saved FavoritesPage studios by city pill and search keyword', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/favorites')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => [
+              {
+                id: 1,
+                business_name: 'Udaipur Royal Films',
+                slug: 'udaipur-royal',
+                tagline: 'Cinema weddings',
+                city: 'Udaipur',
+                years_experience: 8,
+                starting_price: 95000,
+                is_verified: true,
+                is_featured: true,
+                average_rating: 4.9,
+                review_count: 14,
+                response_time_hours: 3,
+                approval_status: 'approved',
+                is_sample_data: false,
+                categories: [],
+              },
+              {
+                id: 2,
+                business_name: 'Jaipur Bloom Decor',
+                slug: 'jaipur-bloom',
+                tagline: 'Floral design',
+                city: 'Jaipur',
+                years_experience: 6,
+                starting_price: 65000,
+                is_verified: true,
+                is_featured: false,
+                average_rating: 4.7,
+                review_count: 9,
+                response_time_hours: 4,
+                approval_status: 'approved',
+                is_sample_data: false,
+                categories: [],
+              },
+            ],
+          });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      })
+    );
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <MarketplaceProvider>
+            <FavoritesPage />
+          </MarketplaceProvider>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Udaipur Royal Films')).toBeInTheDocument();
+      expect(screen.getByText('Jaipur Bloom Decor')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Udaipur' }));
+    expect(screen.getByText('Udaipur Royal Films')).toBeInTheDocument();
+    expect(screen.queryByText('Jaipur Bloom Decor')).not.toBeInTheDocument();
   });
 });
